@@ -1,10 +1,11 @@
-"""The library as the server uses it: the store, the embedder loaded in the
-background, an automatic crawl when the library is missing or stale, and
+"""The library as the server uses it: the store, the embedder loaded on
+demand, an automatic crawl when the library is missing or stale, and
 read_source for one document."""
 
 from __future__ import annotations
 
 import logging
+import os
 import threading
 import time
 from collections import OrderedDict
@@ -16,7 +17,7 @@ from pathlib import Path
 from ..corpus import Corpus, CrawlTarget
 from ..net import Fetcher
 from .crawler import OK_STATUSES, CrawlLock, Crawler
-from .embed import get_embedder
+from .embed import DEFAULT_MODEL, embedding_enabled, get_embedder
 from .extract import clean_text
 from .retrieve import Retriever
 from .store import Store, default_data_dir
@@ -82,13 +83,15 @@ class LibraryService:
         self.data_dir = Path(data_dir) if data_dir else default_data_dir()
         self.store = Store(self.data_dir / "library.sqlite")
         self.store.ensure_sources(corpus.targets)
-        self.embed_model = embed_model
+        self.embed_model = embed_model or os.environ.get("CPU_PERF_EMBED_MODEL") or DEFAULT_MODEL
         self.auto_index = auto_index
         self.live_fetch = live_fetch
         self.fetcher = fetcher or Fetcher()
         self._embedder = None
+        self._embedder_lock = threading.Lock()
+        self._load_done = threading.Event()
         self.embedder_state = "not loaded"
-        self.retriever = Retriever(self.store, lambda: self._embedder, expander)
+        self.retriever = Retriever(self.store, self.embedder, expander)
         self.crawler = Crawler(
             corpus, self.store, self.fetcher, None, workers=workers, max_pages=max_pages,
             respect_robots=respect_robots, refresh_days=refresh_days,
@@ -96,7 +99,10 @@ class LibraryService:
         live_fetcher = fetcher or Fetcher(per_host_interval=0.0)
         self.live = Crawler(corpus, self.store, live_fetcher, None, workers=1, max_pages=max_pages, respect_robots=False)
         self.lock = CrawlLock(self.data_dir / "crawl.lock")
+        # Elect one cold maintainer to load and backfill without tying up writers.
+        self._background_model_lock = CrawlLock(self.data_dir / "background-model.lock")
         self._stop = threading.Event()
+        self._wake_maintenance = threading.Event()
         self._thread: threading.Thread | None = None
         # live fetches: one at a time per URL, a few at once overall
         self._url_locks: dict[str, threading.Lock] = {}
@@ -105,16 +111,12 @@ class LibraryService:
         self._pool = ThreadPoolExecutor(max_workers=6, thread_name_prefix="live-fetch")
         self._inflight: dict = {}
         self.still_fetching: set[str] = set()
-        import os
-
         self.live_wait = float(os.environ.get("CPU_PERF_LIVE_WAIT_SECONDS", "40"))
         # whole-document text, rebuilt only when the library changes
         self._docs: OrderedDict[tuple[int, int], str] = OrderedDict()
         self._docs_guard = threading.Lock()
         self._status_cache: tuple[int, dict] | None = None
         # maintenance: a pass every few minutes, by whichever process holds the writer lock
-        import os
-
         self.maintenance_every = maintenance_every or float(os.environ.get("CPU_PERF_MAINTENANCE_SECONDS", "300"))
         self.on_tick = None  # called at the start of each pass (the daily list update hooks in here)
         self.passes = 0
@@ -138,31 +140,83 @@ class LibraryService:
                 self.store.update_source(row.url, entry_ids="[]", sections="[]")
         self._status_cache = None  # new links are crawled politely by the next maintenance pass
 
+    @property
+    def semantic_ready(self) -> bool:
+        """Local model availability can change without a database write."""
+        return self._embedder is not None
+
+    def embedder(self):
+        """Start at most one background load and return the currently usable model."""
+        with self._embedder_lock:
+            if self.embedder_state != "not loaded":
+                return self._embedder
+            if not embedding_enabled(self.embed_model):
+                self.embedder_state = "off (keyword search only)"
+                self._load_done.set()
+                return None
+            self.embedder_state = "loading"
+            try:
+                threading.Thread(target=self._load_model, name="library-embedder", daemon=True).start()
+            except RuntimeError:
+                log.exception("starting the embedder loader failed")
+                self.embedder_state = "unavailable (keyword search only)"
+                self._background_model_lock.release()
+                self._load_done.set()
+            return None
+
+    def _load_model(self) -> None:
+        try:
+            emb = get_embedder(self.embed_model)
+        except Exception:
+            log.exception("loading the embedder failed")
+            emb = None
+        with self._embedder_lock:
+            if self._stop.is_set():
+                return
+            self.crawler.embedder = emb
+            self.live.embedder = emb
+            self._embedder = emb
+            self.embedder_state = emb.name if emb is not None else "unavailable (keyword search only)"
+            self._load_done.set()
+            if emb is not None:
+                self._wake_maintenance.set()  # backfill passages stored during the load
+            else:
+                self._background_model_lock.release()
+
     def load_embedder(self) -> None:
-        self.embedder_state = "loading"
-        emb = get_embedder(self.embed_model)
-        self._embedder = emb
-        self.crawler.embedder = emb
-        self.live.embedder = emb
-        self.embedder_state = emb.name if emb else "off (keyword search only)"
+        """Explicit indexing waits for readiness, failure, or service shutdown."""
+        self.embedder()
+        self._load_done.wait()
+
+    def _load_for_maintenance(self, generation: int) -> None:
+        if not self._background_model_lock.acquire():
+            return
+        keep_claim = False
+        try:
+            if self.store.generation() != generation:
+                # Another writer may already have completed the work we saw.
+                if not self.store.chunks_without_vectors(1) and not (self.auto_index and self.crawler.select()):
+                    return
+            self.embedder()
+            keep_claim = not self._stop.is_set() and (self.embedder_state == "loading" or self.semantic_ready)
+        finally:
+            if not keep_claim:
+                self._background_model_lock.release()
 
     def start(self) -> None:
-        if self._thread is not None:
+        if self._thread is not None or self._stop.is_set():
             return
         self._thread = threading.Thread(target=self._loop, name="library", daemon=True)
         self._thread.start()
 
     def _loop(self) -> None:
-        try:
-            self.load_embedder()
-        except Exception:
-            log.exception("loading the embedder failed")
         while not self._stop.is_set():
             try:
                 self.maintain()
             except Exception:
                 log.exception("library maintenance failed")
-            self._stop.wait(self.maintenance_every)
+            self._wake_maintenance.wait(self.maintenance_every)
+            self._wake_maintenance.clear()
 
     def touch(self) -> None:
         """A request is being served: background work yields for a moment."""
@@ -185,10 +239,19 @@ class LibraryService:
                 self.on_tick()
             except Exception:
                 log.exception("maintenance hook failed")
+        cold = self.embedder_state == "not loaded" and embedding_enabled(self.embed_model)
+        generation = self.store.generation() if cold else 0
         pending = self.crawler.select() if self.auto_index else []
-        needs_vectors = bool(self._embedder) and bool(self.store.chunks_without_vectors(1))
+        ready = self.semantic_ready
+        needs_vectors = (cold or ready) and bool(self.store.chunks_without_vectors(1))
         stale = self.store.stale_normalisation()
-        if not pending and not needs_vectors and not stale:
+        if cold and (pending or needs_vectors):
+            if self.lock.held_elsewhere():
+                return {"work": True, "lock": "held elsewhere"}
+            self._load_for_maintenance(generation)
+        if not pending and not (needs_vectors and ready) and not stale:
+            if ready:
+                self._background_model_lock.release()  # another writer finished the backfill
             return {"work": False}
         if not self.lock.acquire():
             log.info("another process is maintaining the library; serving what is indexed")
@@ -201,12 +264,14 @@ class LibraryService:
             if pending:
                 log.info("library: %d sources to fetch", len(pending))
                 self.crawler.run(stop=self._stop)
-            elif needs_vectors:
+            elif needs_vectors and ready:
                 self.crawler.embed_missing()
             if self.store.generation() != gen:
                 self.store.tidy()
             return {"work": True, "fetched": len(pending), "renormalised": stale}
         finally:
+            if ready:
+                self._background_model_lock.release()
             self.lock.release()
 
     def renormalise(self, batch: int = 500, pause: float = 0.02) -> int:
@@ -224,10 +289,13 @@ class LibraryService:
         return done
 
     def stop(self) -> None:
-        self._stop.set()
-
-    def embedder(self):
-        return self._embedder
+        with self._embedder_lock:
+            self._stop.set()
+            if self.embedder_state in ("not loaded", "loading"):
+                self.embedder_state = "stopped"
+            self._load_done.set()
+            self._background_model_lock.release()
+            self._wake_maintenance.set()
 
     # ----- status ----------------------------------------------------------------
 
@@ -331,6 +399,7 @@ class LibraryService:
                 target = next((t for t in self.corpus.targets if t.url == base), None)
                 target = target or CrawlTarget(url=base, entry_ids=entry_ids or [], sections=[], title=base)
                 self.store.ensure_sources([target])
+                self.embedder()
                 self.live.process(target, force=True)
 
     def ensure_fetched(self, url: str, entry_ids: list[str] | None = None):
