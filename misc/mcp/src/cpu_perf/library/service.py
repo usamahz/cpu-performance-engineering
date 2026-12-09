@@ -19,6 +19,7 @@ from ..net import Fetcher
 from .crawler import OK_STATUSES, CrawlLock, Crawler
 from .embed import DEFAULT_MODEL, embedding_enabled, get_embedder
 from .extract import clean_text
+from .sidecar import make_retriever
 from .retrieve import Retriever
 from .store import Store, default_data_dir
 
@@ -91,7 +92,7 @@ class LibraryService:
         self._embedder_lock = threading.Lock()
         self._load_done = threading.Event()
         self.embedder_state = "not loaded"
-        self.retriever = Retriever(self.store, self.embedder, expander)
+        self.retriever = make_retriever(self.store, self.embedder, expander, self.embed_model)
         self.crawler = Crawler(
             corpus, self.store, self.fetcher, None, workers=workers, max_pages=max_pages,
             respect_robots=respect_robots, refresh_days=refresh_days,
@@ -144,6 +145,11 @@ class LibraryService:
     def semantic_ready(self) -> bool:
         """Local model availability can change without a database write."""
         return self._embedder is not None
+
+    @property
+    def answers_semantically(self) -> bool:
+        """Do searches use meaning as well as words: the model is loaded here, or a search helper embeds queries."""
+        return self._embedder is not None or bool(getattr(self.retriever, "embeds", False))
 
     def embedder(self):
         """Start at most one background load and return the currently usable model."""
@@ -296,6 +302,9 @@ class LibraryService:
             self._load_done.set()
             self._background_model_lock.release()
             self._wake_maintenance.set()
+        close = getattr(self.retriever, "close", None)
+        if close is not None:  # a search helper process, if one was started
+            close()
 
     # ----- status ----------------------------------------------------------------
 
@@ -348,7 +357,7 @@ class LibraryService:
     def coverage_line(self) -> str:
         s = self.status(probe_lock=False)
         building = " (still building)" if s["crawl"]["running"] else ""
-        sem = "semantic + keyword" if self._embedder else "keyword only"
+        sem = "semantic + keyword" if self.answers_semantically else "keyword only"
         return f"{s['indexed']}/{s['targets']} linked sources indexed{building}; {s['passages']} passages; {sem}"
 
     # ----- one document -------------------------------------------------------------

@@ -163,7 +163,7 @@ class Brain:
         if self.lib is not None:
             self.lib.touch()
             generation = self.lib.store.generation()
-            semantic_ready = self.lib.semantic_ready
+            semantic_ready = self.lib.answers_semantically
         k = (key, generation, semantic_ready)
         with self._results_guard:
             if k in self._results:

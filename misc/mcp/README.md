@@ -341,6 +341,8 @@ query times on your own machine.
 | `CPU_PERF_MAINTENANCE_SECONDS` | How often the upkeep pass runs (default 300). |
 | `CPU_PERF_STRUCTURED_OUTPUT=1` (`--structured-output`) | Also return structured data and output schemas, for programmatic clients. |
 | `CPU_PERF_WORKER_THREADS` | How many searches run at once (default 2); the rest wait their turn. More threads do not add throughput. |
+| `CPU_PERF_SEARCH_DAEMON` | Experimental: path to the `cpu-perf-search-poc` binary (`experiments/rust-shared-search`), run as a helper process that does passage search natively. Falls back to the built-in search if it cannot start. |
+| `CPU_PERF_SEARCH_DAEMON_EMBED=1` | Experimental, with `CPU_PERF_SEARCH_DAEMON`: the helper also embeds the query, so the server does not load the model to search. Needs the model in the local Hugging Face cache. |
 | `CPU_PERF_LIVE_WAIT_SECONDS` | How long a call waits for a live read before answering "still fetching" (default 40). |
 | `CPU_PERF_TRANSPORT`, `_HOST`, `_PORT`, `_PATH` | HTTP serving (`--transport http`). |
 | `CPU_PERF_ALLOWED_HOSTS` (`--allowed-host`) | Host names accepted over HTTP. |
