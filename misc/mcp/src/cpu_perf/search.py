@@ -25,6 +25,7 @@ FIELDS = {  # name: (weight, b)
     "url": (0.5, 0.0),
 }
 STEM_WEIGHT = 0.4
+CLOSE_CACHE = 4096  # unknown query words whose near-spellings are kept
 SENTENCE_CACHE = 2048  # documents whose sentence tokens are kept
 SYNONYM_WEIGHT = 0.6
 PRIORS = {
@@ -168,6 +169,7 @@ class SearchIndex:
         self.title_tokens: list[tuple[str, ...]] = []
         self.vocab: set[str] = set()
         self._by_letter: dict[str, list[str]] | None = None
+        self._close: dict[str, list[str]] = {}
         self._sentences: dict[int, list[tuple[str, frozenset[str]]]] = {}
         self._sentences_lock = threading.Lock()
         self._build()
@@ -257,7 +259,11 @@ class SearchIndex:
         for t in qtoks:
             if len(t) < 4 or t in self.vocab or not t.isalpha():
                 continue
-            cands = difflib.get_close_matches(t, self._by_letter.get(t[0], []), n=3, cutoff=0.8)
+            cands = self._close.get(t)
+            if cands is None:  # the vocabulary is fixed for this index, so a word's neighbours are too
+                cands = difflib.get_close_matches(t, self._by_letter.get(t[0], []), n=3, cutoff=0.8)
+                if len(self._close) < CLOSE_CACHE:
+                    self._close[t] = cands
             out.extend(c for c in cands if c not in out)
         return out
 

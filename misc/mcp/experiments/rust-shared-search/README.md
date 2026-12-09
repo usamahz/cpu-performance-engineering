@@ -466,16 +466,40 @@ list and its index, no model). Two workers is the middle setting: 124 ms and
 
 Limits of the front end as written:
 
-- A worker that dies is skipped, not restarted.
 - Each worker keeps its own result cache, so a repeated question is only a
   cache hit when it reaches the same worker.
-- Every worker runs the maintenance loop; the existing `crawl.lock` decides
-  which one crawls, as it does for separate stdio servers today. Crawling
-  through the front end was not tested (auto-index was off in every run).
+- A call that is in flight on a worker when it dies fails; it is not sent again.
+- `ask` reads a source it wants and the library lacks on the spot, in
+  whichever worker took the call, so with N workers a page can be fetched up
+  to N times before it is indexed (see below). Separate stdio servers do the
+  same today.
 - Requests are forwarded whole and answered whole; server-sent event streams
   are not proxied. The Python server is run in its JSON-response mode, where
   it does not use them.
-- `SIGINT` stops it cleanly; `SIGTERM` is not handled (workers still leave).
+
+### Crawling, a worker dying, and stopping
+
+`scripts/front_ops.py` runs the front end on an empty library with indexing
+on, against a copy of this repository whose 289 linked sources point at a
+local web site, with four clients calling throughout. The workers are
+confined to 127.0.0.1 for the run. All eight checks pass
+(`results/front-ops.json`):
+
+- **Crawl:** all 289 sources indexed, each page fetched exactly once, although
+  all four workers run the maintenance loop; the crawl lock decides which one
+  crawls. None of 33,054 calls made during the crawl failed, and a page
+  crawled during the run is found by a search afterwards, semantic and
+  keyword. On the library this produced, the engine matches the Python
+  retriever on 548 of 548 cases.
+- **On-demand reads:** with `ask` among the calls, 19 pages were fetched more
+  than once: 308 fetches with one worker, 339 with four.
+- **A worker killed with SIGKILL** is started again on the same port, with a
+  pause that doubles for a worker that keeps dying; it was answering again
+  after 1.1 s. No call failed in that run; in another, the one call in flight
+  on the killed worker did. `/healthz` reports ready workers and restarts.
+- **SIGTERM** (and SIGINT) stops the front end and all workers in 0.24 s.
+- A new data directory works: the engine opens the library after the workers
+  have created it.
 
 ## A second pass, from a profile
 
@@ -573,6 +597,55 @@ the 287 linked papers, so it answered with the list's sections and entries
 (8.4 profile-guided and post-link optimisation, 9.2 locks and allocators,
 9.4 work stealing, 12.3 sub-millisecond services) and no passages from the
 sources. Those set the candidate list above; the profile chose among them.
+
+## On a real library
+
+Everything above uses fixtures built from this repository's text. This
+section repeats the checks on a file copy of the author's own library:
+14,402 passages from 208 indexed sources (papers, manuals, documentation).
+The original was read once, by `cp`; nothing opened it.
+
+`build_fixture.py --existing` writes the Python retriever's answers for a
+library that is already there.
+
+- **Parity:** 634 of 634 cases identical, against the stock reference as well
+  as the tie-stable one (a real library has no duplicate passages to tie), no
+  score difference, 0 of 14,402 index forms different
+  (`results/parity-real-library.json`).
+- **Ranking:** `rank-check` compares 293,753 scores with `bm25()`; none differ.
+- **Engine:** 1.52 ms a search before the second pass, 1.03 ms after, the
+  same as on the 14,112-passage fixture.
+
+End to end, three runs, server already running
+(`results/e2e-sessions-real-library.json`):
+
+| Clients | | Original stdio | Shared Python | Python + helper | Front, 4 workers |
+|---:|---|---:|---:|---:|---:|
+| 1 | Session start plus ten calls | 560 ms | 53 ms | 30 ms | 33 ms |
+| 1 | Ten more calls | 49 ms | 32 ms | 22 ms | 24 ms |
+| 5 | Session start plus ten calls | 769 ms | 155 ms | 58 ms | 52 ms |
+| 5 | Ten more calls | 47 ms | 106 ms | 40 ms | 34 ms |
+| 20 | Session start plus ten calls | 2,106 ms | 648 ms | 186 ms | 149 ms |
+| 20 | Ten more calls (p95) | 152 (571) ms | 540 (592) ms | 144 (183) ms | 91 (100) ms |
+| 20 | Server CPU for the test | 22.95 s | 1.76 s | 0.64 s | 1.15 s |
+| 20 | Server memory | 4,744 MiB | 263 MiB | 218 MiB | 579 MiB |
+
+No session failed. The original's figures are each process's first session,
+which is the only one a stdio server has. On real text the original is slower
+with twenty clients than on the fixture (152 against 93 ms), and the shared
+Python server without the helper much slower (540 ms); the helper and the
+front end are where they were.
+
+### The Python side, profiled again
+
+With the helper attached, on this library, per call inside the server
+process (no MCP): `ask` 2.1 ms, of which 1.15 ms is the helper round trip
+(0.99 ms in the engine), 0.5 ms the list search and 0.3 ms choosing snippet
+windows. `lookup` on sources 1.3 ms, `search` 1.5 ms, `lookup` on the list
+0.18 ms, `check_evidence` 0.32 ms. Nothing is left the size of the
+re-tokenising found in the first pass. One small thing was changed: the
+near-spelling lookup for unknown query words is kept per word (`lookup` on
+the list 0.18 to 0.16 ms).
 
 ## What the POC supports
 
@@ -857,7 +930,7 @@ regenerate it with `build_fixture.py --constants` if that module changes.
 - `src/rank.rs`: `bm25_lens`, FTS5's BM25 without its per-row length read.
 - `src/main.rs`: the MCP daemon and the `dump` command.
 - `src/bin/loadgen.rs`: the closed-loop MCP load generator used for both servers.
-- `scripts/`: fixture and reference builder, parity check, benchmark, report, stdio fleet, end-to-end sessions, soak.
+- `scripts/`: fixture and reference builder, parity check, benchmark, report, stdio fleet, end-to-end sessions, soak, front-end operations.
 - `results/shared-search-results.json`: the three main runs, raw and summarised.
 - `results/shared-search-results-x20.json`: the larger-library runs.
 - `results/shared-search-results-rust-map-model.json`: the `--map-model` runs.
@@ -865,6 +938,8 @@ regenerate it with `build_fixture.py --constants` if that module changes.
 - `results/e2e-sessions.json`, `results/e2e-sessions-thread-limits.json`: the end-to-end sessions.
 - `results/e2e-sessions-front.json`: the Rust front end.
 - `results/e2e-sessions-rank.json`: before and after the second pass.
+- `results/e2e-sessions-real-library.json`, `results/parity-real-library.json`: the real library.
+- `results/front-ops.json`: the front end crawling, losing a worker and stopping.
 - `results/e2e-sessions-real-size.json`, `results/shared-python-helper-embed.json`,
   `results/soak-python-helper.json`: the realistic-size section.
 - `results/e2e-sessions-helper.json`, `results/shared-python-helper.json`,

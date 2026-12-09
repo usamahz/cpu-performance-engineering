@@ -253,11 +253,15 @@ def main() -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--replicas", type=int, default=1, help="copies of the corpus under distinct URLs (scale test; synthetic)")
     ap.add_argument("--no-golden", action="store_true")
+    ap.add_argument("--existing", action="store_true", help="OUT/data/library.sqlite is already there: write only the questions and reference answers")
     ap.add_argument("--constants", action="store_true", help="rewrite src/constants.json from cpu_perf.text")
     args = ap.parse_args()
     out = Path(args.out)
     t0 = time.time()
-    store, emb = build(out, args.replicas)
+    if args.existing:  # reference answers for a library that already exists (a copy: opening it may migrate it)
+        store, emb = Store(out / "data" / "library.sqlite"), Model2VecEmbedder(DEFAULT_MODEL)
+    else:
+        store, emb = build(out, args.replicas)
     queries = base_queries()
     (out / "queries.json").write_text(json.dumps(queries, indent=1))
     if args.constants:

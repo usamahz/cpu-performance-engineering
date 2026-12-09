@@ -20,6 +20,7 @@ path = "src/bin/loadgen.rs"
 [dependencies]
 anyhow = "1"
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+libc = "0.2"
 lru = "0.19"
 memmap2 = "0.9"
 model2vec-rs = { version = "0.6", default-features = false, features = ["onig", "local-only"] }

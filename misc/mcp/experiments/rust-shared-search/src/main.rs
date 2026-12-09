@@ -206,12 +206,17 @@ fn internal_search(engine: Arc<Engine>, gate: Arc<Semaphore>, token: Option<Stri
 struct Worker {
     url: String,
     busy: std::sync::atomic::AtomicUsize,
+    /// answering its health check; false from the moment it is seen dead until its replacement is up
+    ready: std::sync::atomic::AtomicBool,
+    restarts: std::sync::atomic::AtomicUsize,
+    child: Mutex<Option<std::process::Child>>,
 }
 
 struct Front {
     workers: Vec<Worker>,
     client: reqwest::Client,
     next: std::sync::atomic::AtomicUsize,
+    stopping: std::sync::atomic::AtomicBool,
 }
 
 const FORWARDED: [&str; 5] = ["content-type", "accept", "mcp-protocol-version", "mcp-session-id", "authorization"];
@@ -232,9 +237,9 @@ async fn proxy(front: Arc<Front>, headers: axum::http::HeaderMap, body: axum::bo
     }
     let n = front.workers.len();
     let start = front.next.fetch_add(1, Relaxed) % n;
-    let mut order: Vec<usize> = (0..n).map(|i| (start + i) % n).collect();
+    let mut order: Vec<usize> = (0..n).map(|i| (start + i) % n).filter(|i| front.workers[*i].ready.load(Relaxed)).collect();
     order.sort_by_key(|i| front.workers[*i].busy.load(Relaxed));
-    for i in order.into_iter().take(2) {
+    for i in order {
         let w = &front.workers[i];
         let mut req = front.client.post(&w.url).body(body.clone());
         for h in FORWARDED {
@@ -259,7 +264,10 @@ async fn proxy(front: Arc<Front>, headers: axum::http::HeaderMap, body: axum::bo
                     Err(_) => Some(plain(502, "worker closed the connection")),
                 }
             }
-            Err(e) if e.is_connect() => None, // that worker is gone: try the next
+            Err(e) if e.is_connect() => {
+                w.ready.store(false, Relaxed); // gone before it took the request: try the next; the supervisor restarts it
+                None
+            }
             Err(_) => Some(plain(502, "worker did not answer")),
         };
         w.busy.fetch_sub(1, Relaxed);
@@ -287,7 +295,6 @@ fn random_token() -> String {
 async fn front(args: Args) -> Result<()> {
     let data = PathBuf::from(args.need("data-dir")?);
     let model = args.get("model").map(PathBuf::from);
-    let engine = Arc::new(Engine::open(&data.join("library.sqlite"), model.as_deref(), true)?);
     let count: usize = args.get("python-workers").unwrap_or("4").parse().context("--python-workers")?;
     let searches: usize = args.get("workers").unwrap_or("8").parse().context("--workers")?;
     let host = args.get("host").unwrap_or("127.0.0.1");
@@ -298,8 +305,8 @@ async fn front(args: Args) -> Result<()> {
     let port = listener.local_addr()?.port();
 
     let client = reqwest::Client::builder().pool_max_idle_per_host(64).tcp_nodelay(true).build()?;
-    let mut children = Vec::new();
     let mut workers = Vec::new();
+    let mut commands = Vec::new();
     for _ in 0..count.max(1) {
         let free = std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
         let mut cmd = std::process::Command::new(python);
@@ -315,42 +322,158 @@ async fn front(args: Args) -> Result<()> {
             .env("CPU_PERF_EXIT_WITH_PARENT", "1")
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null());
-        children.push(cmd.spawn().with_context(|| format!("starting {python}"))?);
-        workers.push(Worker { url: format!("http://127.0.0.1:{free}/mcp"), busy: Default::default() });
+        let child = cmd.spawn().with_context(|| format!("starting {python}"))?;
+        workers.push(Worker {
+            url: format!("http://127.0.0.1:{free}/mcp"),
+            busy: Default::default(),
+            ready: Default::default(),
+            restarts: Default::default(),
+            child: Mutex::new(Some(child)),
+        });
+        commands.push(cmd);
     }
-    for (w, child) in workers.iter().zip(children.iter_mut()) {
-        let health = w.url.replace("/mcp", "/healthz");
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(120);
-        while client.get(&health).send().await.map(|r| !r.status().is_success()).unwrap_or(true) {
-            if child.try_wait()?.is_some() || std::time::Instant::now() > deadline {
-                for c in &mut children {
-                    let _ = c.kill();
-                }
-                bail!("a Python worker did not start");
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    let state = Arc::new(Front { workers, client, next: Default::default(), stopping: Default::default() });
+    for i in 0..state.workers.len() {
+        if !await_ready(&state, i, std::time::Duration::from_secs(120)).await {
+            stop_workers(&state).await;
+            bail!("a Python worker did not start");
         }
     }
-    let state = Arc::new(Front { workers, client, next: Default::default() });
+    // opened only now: on a new data directory it is the workers that create the library
+    let engine = match Engine::open(&data.join("library.sqlite"), model.as_deref(), true) {
+        Ok(e) => Arc::new(e),
+        Err(e) => {
+            stop_workers(&state).await;
+            return Err(e);
+        }
+    };
+    for (i, cmd) in commands.into_iter().enumerate() {
+        tokio::spawn(supervise(state.clone(), i, cmd));
+    }
+    let status = state.clone();
+    let proxied = state.clone();
     let app = axum::Router::new()
         .route("/internal/search", internal_search(engine.clone(), Arc::new(Semaphore::new(searches)), Some(token)))
-        .route("/healthz", axum::routing::get(move || async move { axum::Json(json!({"status": "ok", "server": "cpu-perf front", "python_workers": count})) }))
+        .route(
+            "/healthz",
+            axum::routing::get(move || {
+                let s = status.clone();
+                async move {
+                    use std::sync::atomic::Ordering::Relaxed;
+                    let ready = s.workers.iter().filter(|w| w.ready.load(Relaxed)).count();
+                    let restarts: usize = s.workers.iter().map(|w| w.restarts.load(Relaxed)).sum();
+                    axum::Json(json!({"status": if ready > 0 { "ok" } else { "no workers" }, "server": "cpu-perf front",
+                        "python_workers": count, "ready": ready, "restarts": restarts}))
+                }
+            }),
+        )
         .route(
             "/mcp",
-            axum::routing::post(move |headers: axum::http::HeaderMap, body: axum::body::Bytes| proxy(state.clone(), headers, body))
+            axum::routing::post(move |headers: axum::http::HeaderMap, body: axum::body::Bytes| proxy(proxied.clone(), headers, body))
                 .fallback(|| async { plain(405, "Method Not Allowed") }),
         );
     eprintln!("cpu-perf front serving http://{host}:{port}/mcp ({count} Python workers)");
     let served = axum::serve(listener, app)
         .with_graceful_shutdown(async {
-            let _ = tokio::signal::ctrl_c().await;
+            let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).expect("SIGTERM handler");
+            tokio::select! {
+                _ = tokio::signal::ctrl_c() => {}
+                _ = term.recv() => {}
+            }
         })
         .await;
-    for c in &mut children {
-        let _ = c.kill();
-        let _ = c.wait();
-    }
+    stop_workers(&state).await;
     Ok(served?)
+}
+
+/// Wait for worker `i` to answer its health check. False if it exits first or the time runs out.
+async fn await_ready(front: &Front, i: usize, limit: std::time::Duration) -> bool {
+    use std::sync::atomic::Ordering::Relaxed;
+    let w = &front.workers[i];
+    let health = w.url.replace("/mcp", "/healthz");
+    let deadline = std::time::Instant::now() + limit;
+    loop {
+        if front.client.get(&health).send().await.is_ok_and(|r| r.status().is_success()) {
+            w.ready.store(true, Relaxed);
+            return true;
+        }
+        let exited = w.child.lock().unwrap().as_mut().is_none_or(|c| !matches!(c.try_wait(), Ok(None)));
+        if exited || front.stopping.load(Relaxed) || std::time::Instant::now() > deadline {
+            return false;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+}
+
+/// Keep worker `i` running: when its process exits, start it again on the
+/// same port, waiting longer after each start that did not last.
+async fn supervise(front: Arc<Front>, i: usize, mut cmd: std::process::Command) {
+    use std::sync::atomic::Ordering::Relaxed;
+    const LASTED: std::time::Duration = std::time::Duration::from_secs(30);
+    let mut pause = std::time::Duration::from_millis(250);
+    let mut started = std::time::Instant::now();
+    loop {
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        if front.stopping.load(Relaxed) {
+            return;
+        }
+        let w = &front.workers[i];
+        let status = match w.child.lock().unwrap().as_mut().map(|c| c.try_wait()) {
+            Some(Ok(None)) => continue, // running
+            Some(Ok(Some(status))) => status.to_string(),
+            _ => "unknown".into(),
+        };
+        w.ready.store(false, Relaxed);
+        if started.elapsed() >= LASTED {
+            pause = std::time::Duration::from_millis(250);
+        }
+        eprintln!("cpu-perf front: Python worker {i} left ({status}); starting it again in {} ms", pause.as_millis());
+        tokio::time::sleep(pause).await;
+        pause = (pause * 2).min(std::time::Duration::from_secs(10));
+        if front.stopping.load(Relaxed) {
+            return;
+        }
+        match cmd.spawn() {
+            Ok(child) => {
+                *w.child.lock().unwrap() = Some(child);
+                started = std::time::Instant::now();
+                w.restarts.fetch_add(1, Relaxed);
+                if await_ready(&front, i, std::time::Duration::from_secs(120)).await {
+                    eprintln!("cpu-perf front: Python worker {i} is back");
+                } else if let Some(c) = w.child.lock().unwrap().as_mut() {
+                    let _ = c.kill(); // up but not answering: the next pass sees it gone and tries again
+                }
+            }
+            Err(e) => eprintln!("cpu-perf front: could not start Python worker {i}: {e}"),
+        }
+    }
+}
+
+/// Ask every worker to stop, give them five seconds, then kill what is left.
+async fn stop_workers(front: &Front) {
+    use std::sync::atomic::Ordering::Relaxed;
+    front.stopping.store(true, Relaxed);
+    for w in &front.workers {
+        w.ready.store(false, Relaxed);
+        if let Some(c) = w.child.lock().unwrap().as_ref() {
+            // SAFETY: the pid is our own child's, which has not been waited for
+            unsafe { libc::kill(c.id() as libc::pid_t, libc::SIGTERM) };
+        }
+    }
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        let running = front.workers.iter().filter(|w| w.child.lock().unwrap().as_mut().is_some_and(|c| matches!(c.try_wait(), Ok(None)))).count();
+        if running == 0 || std::time::Instant::now() > deadline {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    for w in &front.workers {
+        if let Some(mut c) = w.child.lock().unwrap().take() {
+            let _ = c.kill();
+            let _ = c.wait();
+        }
+    }
 }
 
 async fn serve(args: Args) -> Result<()> {
