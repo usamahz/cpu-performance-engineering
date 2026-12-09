@@ -7,6 +7,7 @@
 //! One `Engine` is shared by every client: one model, one vector matrix, one
 //! source map, bounded caches and a bounded set of read-only connections.
 
+use crate::rank;
 use crate::text::{Phrase, Text, STEM_PREFIX};
 use anyhow::{Context, Result};
 use lru::LruCache;
@@ -97,19 +98,26 @@ pub struct Plan {
 }
 
 impl Plan {
-    fn primary_expr(&self) -> String {
-        self.primary.iter().map(|t| format!("\"{t}\"")).collect::<Vec<_>>().join(" OR ")
+    fn primary_parts(&self) -> Vec<String> {
+        self.primary.iter().map(|t| format!("\"{t}\"")).collect()
     }
 
-    fn expansion_expr(&self) -> String {
+    fn expansion_parts(&self) -> Vec<String> {
         let mut parts: Vec<String> = Vec::new();
         for p in self.expansions.iter().map(|p| format!("\"{}\"", p.join(" "))).chain(self.stems.iter().map(|s| format!("\"{s}\""))) {
             if !parts.contains(&p) {
                 parts.push(p);
             }
         }
-        parts.join(" OR ")
+        parts
     }
+}
+
+/// One keyword query: the MATCH expression and, when the fast ranking function
+/// can be used, how many passages contain each of its phrases.
+struct Fts {
+    expr: String,
+    counts: Option<Vec<u8>>,
 }
 
 struct Source {
@@ -207,7 +215,17 @@ fn fnv(word: &str) -> u64 {
 struct Conn {
     con: Connection,
     vocab: bool,
+    /// this connection has `bm25_lens`
+    ranked: bool,
 }
+
+/// How many passages contain a phrase, for the library generation it was counted in.
+struct PhraseCounts {
+    generation: i64,
+    counts: HashMap<String, i64>,
+}
+
+const PHRASE_COUNTS: usize = 50_000;
 
 pub struct Engine {
     db: PathBuf,
@@ -220,6 +238,10 @@ pub struct Engine {
     vectors: RwLock<Option<Arc<Vectors>>>,
     embeddings: Mutex<LruCache<String, Arc<Vec<f32>>>>,
     rows: Mutex<RowCache>,
+    rank: Arc<rank::Shared>,
+    phrase_counts: Mutex<PhraseCounts>,
+    /// rank with `bm25_lens` instead of FTS5's `bm25` (CPU_PERF_FAST_RANK=0 turns it off)
+    fast_rank: bool,
     /// passages from which the three retrievals of a search run in parallel
     parallel_from: i64,
 }
@@ -324,8 +346,44 @@ fn base_url(url: &str) -> &str {
     url.split('#').next().unwrap_or(url)
 }
 
-/// int8 row times float query. Thirty-two independent partial sums, so the
-/// compiler can keep four vector accumulators going instead of waiting on one.
+/// int8 row times float query.
+///
+/// Eight vector accumulators, so the additions of one row do not wait on each
+/// other, folded pairwise at the end. The compiler's own vector code for the
+/// plain loop spent as long adding its 32 partial sums one after another as
+/// on the row itself.
+#[cfg(target_arch = "aarch64")]
+fn dot(row: &[i8], q: &[f32]) -> f32 {
+    use std::arch::aarch64::*;
+    let n = row.len().min(q.len());
+    let blocks = n / 32 * 32;
+    // SAFETY: every load reads 16 bytes or 4 floats that end at or before `blocks`, which is within both slices
+    let mut sum = unsafe {
+        let mut acc = [vdupq_n_f32(0.0); 8];
+        let mut i = 0;
+        while i < blocks {
+            for half in 0..2 {
+                let at = i + half * 16;
+                let bytes = vld1q_s8(row.as_ptr().add(at));
+                let (lo, hi) = (vmovl_s8(vget_low_s8(bytes)), vmovl_high_s8(bytes));
+                let parts = [vmovl_s16(vget_low_s16(lo)), vmovl_high_s16(lo), vmovl_s16(vget_low_s16(hi)), vmovl_high_s16(hi)];
+                for (j, part) in parts.into_iter().enumerate() {
+                    let slot = &mut acc[half * 4 + j];
+                    *slot = vfmaq_f32(*slot, vcvtq_f32_s32(part), vld1q_f32(q.as_ptr().add(at + j * 4)));
+                }
+            }
+            i += 32;
+        }
+        let quarter = [vaddq_f32(acc[0], acc[1]), vaddq_f32(acc[2], acc[3]), vaddq_f32(acc[4], acc[5]), vaddq_f32(acc[6], acc[7])];
+        vaddvq_f32(vaddq_f32(vaddq_f32(quarter[0], quarter[1]), vaddq_f32(quarter[2], quarter[3])))
+    };
+    for (a, b) in row[blocks..n].iter().zip(&q[blocks..n]) {
+        sum += *a as f32 * *b;
+    }
+    sum
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 fn dot(row: &[i8], q: &[f32]) -> f32 {
     const LANES: usize = 32;
     let mut acc = [0.0f32; LANES];
@@ -358,6 +416,9 @@ impl Engine {
             vectors: RwLock::new(None),
             embeddings: Mutex::new(LruCache::new(NonZeroUsize::new(EMBEDDING_CACHE).unwrap())),
             rows: Mutex::new(RowCache { generation: -1, rows: LruCache::new(NonZeroUsize::new(ROW_CACHE).unwrap()) }),
+            rank: Arc::new(rank::Shared::default()),
+            phrase_counts: Mutex::new(PhraseCounts { generation: -1, counts: HashMap::new() }),
+            fast_rank: std::env::var("CPU_PERF_FAST_RANK").map(|v| v != "0").unwrap_or(true),
             parallel_from: std::env::var("CPU_PERF_PARALLEL_FROM").ok().and_then(|v| v.parse().ok()).unwrap_or(PARALLEL_FROM),
         };
         let first = engine.connect()?;
@@ -370,7 +431,8 @@ impl Engine {
             .with_context(|| format!("opening {}", self.db.display()))?;
         con.busy_timeout(std::time::Duration::from_secs(30))?;
         con.set_prepared_statement_cache_capacity(64);
-        Ok(Conn { con, vocab: false })
+        let ranked = self.fast_rank && rank::register(&con, &self.rank);
+        Ok(Conn { con, vocab: false, ranked })
     }
 
     /// Callers bound how many run at once; the pool never holds more
@@ -526,12 +588,75 @@ impl Engine {
         Some(v)
     }
 
-    fn fts_query(c: &Conn, expr: &str, limit: usize, span: Option<(i64, i64)>, source_ids: Option<&[i64]>) -> Vec<(i64, f64)> {
-        if expr.is_empty() {
+    /// The passage lengths `bm25_lens` reads, reloaded when the library changes.
+    fn doc_lens(&self, c: &Conn, generation: i64) {
+        if !c.ranked || self.rank.lens.read().unwrap().as_ref().is_some_and(|l| l.generation == generation) {
+            return;
+        }
+        let mut slot = self.rank.lens.write().unwrap();
+        if !slot.as_ref().is_some_and(|l| l.generation == generation) {
+            *slot = rank::DocLens::load(&c.con, generation).map(Arc::new);
+        }
+    }
+
+    /// The MATCH expression for these phrases and, for `bm25_lens`, the number
+    /// of passages containing each: what `bm25` recounts on every query.
+    fn fts(&self, c: &Conn, generation: i64, parts: &[String]) -> Fts {
+        let expr = parts.join(" OR ");
+        if !c.ranked || parts.is_empty() {
+            return Fts { expr, counts: None };
+        }
+        let mut found: Vec<Option<i64>> = {
+            let mut cache = self.phrase_counts.lock().unwrap();
+            if cache.generation != generation {
+                cache.counts.clear();
+                cache.generation = generation;
+            }
+            parts.iter().map(|p| cache.counts.get(p).copied()).collect()
+        };
+        let mut fresh: Vec<(String, i64)> = Vec::new();
+        for (part, slot) in parts.iter().zip(found.iter_mut()) {
+            if slot.is_none() {
+                let n = c.con.prepare_cached("SELECT count(*) FROM chunks_fts WHERE chunks_fts MATCH ?").and_then(|mut s| s.query_row([part], |r| r.get::<_, i64>(0)));
+                let Ok(n) = n else { return Fts { expr, counts: None } };
+                *slot = Some(n);
+                fresh.push((part.clone(), n));
+            }
+        }
+        if !fresh.is_empty() {
+            let mut cache = self.phrase_counts.lock().unwrap();
+            if cache.generation == generation {
+                if cache.counts.len() + fresh.len() > PHRASE_COUNTS {
+                    cache.counts.clear();
+                }
+                cache.counts.extend(fresh);
+            }
+        }
+        let counts = found.iter().flat_map(|n| n.unwrap_or(0).to_ne_bytes()).collect();
+        Fts { expr, counts: Some(counts) }
+    }
+
+    fn fts_query(c: &Conn, q: &Fts, limit: usize, span: Option<(i64, i64)>, source_ids: Option<&[i64]>) -> Vec<(i64, f64)> {
+        if q.expr.is_empty() {
             return vec![];
         }
-        let mut sql = String::from("SELECT rowid, bm25(chunks_fts) AS s FROM chunks_fts WHERE chunks_fts MATCH ?");
-        let mut args: Vec<Value> = vec![Value::Text(expr.to_string())];
+        if q.counts.is_some() {
+            if let Ok(hits) = Self::fts_run(c, q, true, limit, span, source_ids) {
+                return hits;
+            }
+        }
+        Self::fts_run(c, q, false, limit, span, source_ids).unwrap_or_default()
+    }
+
+    fn fts_run(c: &Conn, q: &Fts, fast: bool, limit: usize, span: Option<(i64, i64)>, source_ids: Option<&[i64]>) -> rusqlite::Result<Vec<(i64, f64)>> {
+        let mut args: Vec<Value> = Vec::new();
+        let mut sql = if fast {
+            args.push(Value::Blob(q.counts.clone().unwrap_or_default()));
+            String::from("SELECT rowid, bm25_lens(chunks_fts, ?) AS s FROM chunks_fts WHERE chunks_fts MATCH ?")
+        } else {
+            String::from("SELECT rowid, bm25(chunks_fts) AS s FROM chunks_fts WHERE chunks_fts MATCH ?")
+        };
+        args.push(Value::Text(q.expr.clone()));
         if let Some((lo, hi)) = span {
             sql.push_str(" AND rowid BETWEEN ? AND ?");
             args.push(Value::Integer(lo));
@@ -539,7 +664,7 @@ impl Engine {
         }
         if let Some(ids) = source_ids {
             if ids.is_empty() {
-                return vec![];
+                return Ok(vec![]);
             }
             let marks = vec!["?"; ids.len()].join(",");
             sql.push_str(&format!(" AND rowid IN (SELECT id FROM chunks WHERE source_id IN ({marks}))"));
@@ -547,12 +672,39 @@ impl Engine {
         }
         sql.push_str(" ORDER BY s LIMIT ?");
         args.push(Value::Integer(limit as i64));
-        let run = || -> rusqlite::Result<Vec<(i64, f64)>> {
-            let mut stmt = c.con.prepare_cached(&sql)?;
-            let rows = stmt.query_map(params_from_iter(args.iter()), |r| Ok((r.get::<_, i64>(0)?, -r.get::<_, f64>(1)?)))?;
-            rows.collect()
-        };
-        run().unwrap_or_default()
+        let mut stmt = c.con.prepare_cached(&sql)?;
+        let rows = stmt.query_map(params_from_iter(args.iter()), |r| Ok((r.get::<_, i64>(0)?, -r.get::<_, f64>(1)?)))?;
+        rows.collect()
+    }
+
+    /// Every score `bm25_lens` gives for a question's two keyword queries, next
+    /// to `bm25`'s: (rows compared, rows whose two doubles differ).
+    pub fn rank_check(&self, query: &str) -> (usize, usize) {
+        self.with_conn(|c| {
+            let maps = self.source_maps(c);
+            let plan = self.plan_in(c, &maps, query);
+            self.doc_lens(c, maps.generation);
+            let (mut rows, mut differ) = (0, 0);
+            for parts in [plan.primary_parts(), plan.expansion_parts()] {
+                let q = self.fts(c, maps.generation, &parts);
+                let Some(counts) = q.counts else { continue };
+                let run = || -> rusqlite::Result<Vec<(f64, f64)>> {
+                    let mut stmt = c.con.prepare_cached("SELECT bm25(chunks_fts), bm25_lens(chunks_fts, ?) FROM chunks_fts WHERE chunks_fts MATCH ?")?;
+                    stmt.query_map((counts, &q.expr), |r| Ok((r.get(0)?, r.get(1)?)))?.collect()
+                };
+                match run() {
+                    Ok(pairs) => {
+                        rows += pairs.len();
+                        differ += pairs.iter().filter(|(a, b)| a.to_bits() != b.to_bits()).count();
+                    }
+                    Err(e) => {
+                        eprintln!("rank-check: {e}");
+                        differ += 1;
+                    }
+                }
+            }
+            (rows, differ)
+        })
     }
 
     /// How many passages contain each term, from FTS5's own vocabulary.
@@ -824,8 +976,9 @@ impl Engine {
         // depend on one another. On a library large enough for them to cost
         // more than a hand-off, they run side by side: the keyword query on
         // this search's connection, the expansion query on a second one.
-        let primary_expr = plan.primary_expr();
-        let expansion_expr = plan.expansion_expr();
+        self.doc_lens(c, maps.generation);
+        let primary_expr = self.fts(c, maps.generation, &plan.primary_parts());
+        let expansion_expr = self.fts(c, maps.generation, &plan.expansion_parts());
         let vectors = if qvec.is_some() { self.vector_matrix(c) } else { None };
         let ids = source_ids.as_deref();
         let semantic = || -> Option<(Vec<(i64, f64)>, usize)> {
@@ -854,7 +1007,7 @@ impl Engine {
         };
         let (primary_hits, expansion_hits, semantic_hits) = if maps.chunk_count >= self.parallel_from {
             let own = SendRef(c);
-            let expr: &str = &primary_expr;
+            let expr = &primary_expr;
             let (primary, (expansion, sem)) = rayon::join(
                 move || Self::fts_query(own.get(), expr, candidates, span, ids),
                 || rayon::join(|| self.with_conn(|c2| Self::fts_query(c2, &expansion_expr, candidates, span, ids)), semantic),

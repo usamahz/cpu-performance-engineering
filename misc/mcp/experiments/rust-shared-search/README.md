@@ -477,6 +477,103 @@ Limits of the front end as written:
   it does not use them.
 - `SIGINT` stops it cleanly; `SIGTERM` is not handled (workers still leave).
 
+## A second pass, from a profile
+
+After the front end, a sampling profile of the engine (`sample` on macOS,
+14,112-passage fixture, the three retrievals run one after another) showed
+where a search's 2.7 ms of CPU went. Three things stood out, none of them where
+the earlier work had looked.
+
+**Half of each keyword query was reading passage lengths.** FTS5's `bm25()`
+needs each matching passage's token count and reads it from the `_docsize`
+table: one prepared-statement run and one B-tree lookup per matching row. It
+also walks every phrase's whole match list once more per query, to count the
+passages that contain it. `src/rank.rs` registers `bm25_lens`, an FTS5
+ranking function that does the same arithmetic with the lengths in one array
+(4 bytes a passage, reloaded when the library changes) and the per-phrase
+counts passed in by the engine, which caches them per library generation.
+
+The scores are the same doubles as `bm25()`'s. SQLite is C, and its compiler
+fuses some of the multiply-adds in that function and not others (its
+vectorised loop does not fuse the final sum; the scalar remainder does), so
+`bm25_lens` fuses the same ones. `cpu-perf-search-poc rank-check` compares
+both functions on every row the benchmark questions match: 44,180, 353,528
+and 883,600 scores on the three fixtures, none different. A row the array
+does not know is read the way `bm25()` reads it, and any error falls back to
+`bm25()`. `CPU_PERF_FAST_RANK=0` turns it off.
+
+**The dot product spent as long adding up as multiplying.** The compiler had
+vectorised the int8-by-float loop, then added its 32 partial sums one after
+another, about as many cycles a row as the row itself. `dot` is now written
+with NEON intrinsics on arm64: eight accumulators, folded pairwise.
+
+**The Python list search re-tokenised its documents on every search.**
+`SearchIndex._snippet` tokenised up to 200 sentences of each returned note,
+claim or benchmark document to choose a snippet; a profile of `ask` put a
+third of its Python time there. The sentence tokens are now kept per document
+(at most 2,048 documents; 6.6 MiB if all 1,265 of this list's are held).
+
+Engine alone, per search, runs alternated with the previous build (other work
+was running on the machine, so the absolute figures move by about 10% between
+passes; the two builds were always measured back to back):
+
+| | Before | After |
+|---|---:|---:|
+| Keyword query | 0.75 ms | 0.33 ms |
+| Expansion query | 0.99 ms | 0.45 ms |
+| Vector scan and top-k | 0.47 ms | 0.22 ms |
+| Whole search, retrievals in sequence | 2.7 ms | 1.5 ms |
+| Whole search, retrievals in parallel (the default at this size) | 1.5 ms | 1.0 ms |
+
+Parity is unchanged: 632 of 632 and 628 of 628 cases against the tie-stable
+reference, and the dump of every case is identical to the previous build's.
+
+End to end (`scripts/e2e.py`, server already running, two repetitions of three
+runs, medians; `results/e2e-sessions-rank.json`):
+
+| | | Before | Engine changes | Plus the Python cache |
+|---|---|---:|---:|---:|
+| Python + helper, 20 clients | Ten more calls | 178 ms | 164 ms | 131 ms |
+| | Server CPU for the test | 0.90 s | 0.68 s | 0.60 s |
+| Python + helper, 5 clients | Ten more calls | 45 ms | 43 ms | 35 ms |
+| Front, 4 workers, 20 clients | Ten more calls | 95 ms | 88 ms | 84 ms |
+| | Server CPU for the test | 1.46 s | 1.15 s | 1.07 s |
+| Either, 1 client | Ten more calls | 20 to 26 ms | 19 to 24 ms | 19 to 23 ms |
+
+Server memory did not move (222 MiB and 582 MiB against 223 and 593). The
+Python suite passes (159 passed, 2 skipped).
+
+What a single client waits for is now mostly not search. Per call, with one
+client through the front end: `get_entry` and `library_status`, which search
+nothing, take 1.0 ms; `lookup` on sources 2.9 ms; `ask` 4.4 ms. With twenty
+clients the calls that search nothing take 5 to 7 ms each, so the test's one
+Python client process and the MCP plumbing are the floor there, not the
+engine.
+
+Measured in this pass and left alone:
+
+- Compiling the passage-row statement once (`json_each` instead of a new
+  `IN (...)` list each search): 0.29 against 0.30 ms, reverted.
+- A different allocator: `free` is 1% of the profile.
+- Profile-guided optimisation: the hot code left is SQLite's FTS5 match-list
+  walking, which is C built by a different compiler than the Rust code; it
+  needs a two-compiler profile build and was not tried.
+
+What is left, in order of size: reading and tokenising passages the row cache
+does not hold (0.3 ms a search; a cache of every passage would cost about
+4 KiB each); FTS5 building per-row match positions to count term frequency
+(about a fifth of the remaining CPU); the hand-off to the thread pool for the
+parallel retrievals (about 0.1 ms); and, above the engine, the Python work in
+`ask` outside search (about 0.8 ms) and the MCP round trip itself (1.0 ms).
+
+The cpu-perf server itself was asked what to try, against the fixture copy
+(`ask`, five questions on PGO, allocators, short fork-join tasks, tail
+latency and core types). The fixture holds this repository's own text, not
+the 287 linked papers, so it answered with the list's sections and entries
+(8.4 profile-guided and post-link optimisation, 9.2 locks and allocators,
+9.4 work stealing, 12.3 sub-millisecond services) and no passages from the
+sources. Those set the candidate list above; the profile chose among them.
+
 ## What the POC supports
 
 One MCP tool, `lookup`, for `scope="sources"`, over streamable HTTP in the same
@@ -491,7 +588,7 @@ covered by the parity cases:
 |---|---|---|
 | Tokenising, British/American folding, stemming, identifier joins | yes | every passage's index form recomputed: 0 of 1,764 differ |
 | Query plan: common-term dropping, 24-term cap, synonym phrases, stems, identifiers, concepts | yes | 53 of 53 plans identical |
-| FTS5 BM25 over primary terms and over expansions | yes (same SQL) | yes |
+| FTS5 BM25 over primary terms and over expansions | yes (`bm25_lens`, the same doubles as `bm25`) | yes, and `rank-check` |
 | Query embedding with `minishlab/potion-base-8M` | yes | max abs difference 8.9e-8, cosine 1.0 |
 | int8 vector similarity and top-k | yes | yes |
 | Reciprocal rank fusion (k=60, expansion weight 0.4) | yes | yes |
@@ -732,6 +829,7 @@ HF_HUB_OFFLINE=1 python scripts/build_fixture.py --out $FX
 target/release/cpu-perf-search-poc dump --db $FX/data/library.sqlite --model $MODEL \
     --golden $FX/golden-stable-ties.json --out $FX/rust.json
 python scripts/check_parity.py $FX/golden-stable-ties.json $FX/rust.json
+target/release/cpu-perf-search-poc rank-check --db $FX/data/library.sqlite --model $MODEL --queries $FX/queries.json
 
 # memory, latency, throughput (about 10 minutes)
 python scripts/bench.py --fixture $FX --model $MODEL --bin target/release --out results.json
@@ -756,6 +854,7 @@ regenerate it with `build_fixture.py --constants` if that module changes.
 ## Files
 
 - `src/text.rs`, `src/engine.rs`: the tokenizer and retriever ports.
+- `src/rank.rs`: `bm25_lens`, FTS5's BM25 without its per-row length read.
 - `src/main.rs`: the MCP daemon and the `dump` command.
 - `src/bin/loadgen.rs`: the closed-loop MCP load generator used for both servers.
 - `scripts/`: fixture and reference builder, parity check, benchmark, report, stdio fleet, end-to-end sessions, soak.
@@ -765,6 +864,7 @@ regenerate it with `build_fixture.py --constants` if that module changes.
 - `results/shared-python-workers-{1,2}.json`: Python with the search-thread limit.
 - `results/e2e-sessions.json`, `results/e2e-sessions-thread-limits.json`: the end-to-end sessions.
 - `results/e2e-sessions-front.json`: the Rust front end.
+- `results/e2e-sessions-rank.json`: before and after the second pass.
 - `results/e2e-sessions-real-size.json`, `results/shared-python-helper-embed.json`,
   `results/soak-python-helper.json`: the realistic-size section.
 - `results/e2e-sessions-helper.json`, `results/shared-python-helper.json`,

@@ -501,6 +501,21 @@ fn profile(args: Args) -> Result<()> {
     Ok(())
 }
 
+/// Compare `bm25_lens` with FTS5's `bm25` on every row the benchmark's questions match.
+fn rank_check(args: Args) -> Result<()> {
+    let engine = open(&args)?;
+    let questions: Vec<String> = serde_json::from_str(&std::fs::read_to_string(args.need("queries")?)?)?;
+    let (mut rows, mut differ) = (0, 0);
+    for q in &questions {
+        let (r, d) = engine.rank_check(q);
+        rows += r;
+        differ += d;
+    }
+    println!("{} questions, {rows} scores compared, {differ} differ", questions.len());
+    anyhow::ensure!(rows > 0 && differ == 0, "bm25_lens does not reproduce bm25");
+    Ok(())
+}
+
 fn main() -> Result<()> {
     let raw: Vec<String> = std::env::args().skip(1).collect();
     let Some((cmd, rest)) = raw.split_first() else { bail!("usage: cpu-perf-search-poc serve|dump --db PATH [--model DIR] ...") };
@@ -510,6 +525,7 @@ fn main() -> Result<()> {
         "front" => tokio::runtime::Builder::new_multi_thread().enable_all().build()?.block_on(front(args)),
         "dump" => dump(args),
         "profile" => profile(args),
+        "rank-check" => rank_check(args),
         other => bail!("unknown command {other}"),
     }
 }

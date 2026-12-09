@@ -2,4 +2,5 @@
 //! extension (`py/`).
 
 pub mod engine;
+pub mod rank;
 pub mod text;

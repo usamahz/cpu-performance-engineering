@@ -8,6 +8,7 @@ from __future__ import annotations
 import difflib
 import math
 import re
+import threading
 import time
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
@@ -24,6 +25,7 @@ FIELDS = {  # name: (weight, b)
     "url": (0.5, 0.0),
 }
 STEM_WEIGHT = 0.4
+SENTENCE_CACHE = 2048  # documents whose sentence tokens are kept
 SYNONYM_WEIGHT = 0.6
 PRIORS = {
     "entry": 1.0,
@@ -166,6 +168,8 @@ class SearchIndex:
         self.title_tokens: list[tuple[str, ...]] = []
         self.vocab: set[str] = set()
         self._by_letter: dict[str, list[str]] | None = None
+        self._sentences: dict[int, list[tuple[str, frozenset[str]]]] = {}
+        self._sentences_lock = threading.Lock()
         self._build()
         self.synonyms = self._synonyms()
         self.build_ms = (time.perf_counter() - t0) * 1000
@@ -345,6 +349,20 @@ class SearchIndex:
             return d.path
         return ""
 
+    def _sentence_tokens(self, d: Doc) -> list[tuple[str, frozenset[str]]]:
+        """A document's first sentences with their tokens. Kept for the documents searches return most,
+        since tokenising them again on every search was most of a search's time."""
+        cache = self._sentences
+        key = id(d)  # documents live as long as this index
+        got = cache.get(key)
+        if got is None:
+            got = [(s, frozenset(tx.tokens(s))) for s in tx.sentences(d.body)[:200]]
+            with self._sentences_lock:  # searches run in several threads
+                if len(cache) >= SENTENCE_CACHE:
+                    cache.pop(next(iter(cache)), None)  # the oldest
+                cache[key] = got
+        return got
+
     def _snippet(self, d: Doc, qtoks: list[str], width: int = 280) -> str:
         if d.kind in ("entry", "watch", "companion", "section"):
             return d.body
@@ -352,8 +370,7 @@ class SearchIndex:
             return d.body[:width]
         q = set(qtoks)
         best, best_score = "", -1
-        for s in tx.sentences(d.body)[:200]:
-            st = set(tx.tokens(s))
+        for s, st in self._sentence_tokens(d):
             score = len(q & st)
             if score > best_score:
                 best, best_score = s, score
