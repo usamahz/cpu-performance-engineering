@@ -433,3 +433,38 @@ def test_out_of_range_arguments_get_a_clear_error(server):
     r = call(server, "lookup", {"query": "roofline", "limit": 500})
     assert r.is_error
     assert "limit" in r.content[0].text
+
+
+@pytest.mark.parametrize("limit", [1, 3])
+def test_searches_run_a_bounded_number_at_a_time(brain, monkeypatch, limit):
+    """Twenty clients searching at once must not become twenty threads fighting for the interpreter."""
+    import threading
+    import time
+
+    monkeypatch.setenv("CPU_PERF_WORKER_THREADS", str(limit))
+    guard = threading.Lock()
+    seen = {"now": 0, "most": 0}
+
+    class Slow:
+        def __getattr__(self, name):
+            return getattr(brain, name)
+
+        def search(self, *args, **kw):
+            with guard:
+                seen["now"] += 1
+                seen["most"] = max(seen["most"], seen["now"])
+            time.sleep(0.05)
+            with guard:
+                seen["now"] -= 1
+            return brain.search(*args, **kw)
+
+    srv = create_server(Slow())
+
+    async def go():
+        async with Client(srv) as c:
+            async with anyio.create_task_group() as tg:
+                for i in range(8):
+                    tg.start_soon(c.call_tool, "lookup", {"query": f"false sharing {i}", "scope": "sources"})
+
+    run(go)
+    assert seen["most"] == limit
