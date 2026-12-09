@@ -1,0 +1,90 @@
+{
+ "host": {
+  "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+  "machine": "arm64",
+  "python": "3.13.15",
+  "cpus": 12,
+  "cpu": "Apple M6",
+  "ram_bytes": 17179869184,
+  "performance_cores": 2,
+  "efficiency_cores": 4,
+  "memory_metric": "phys_footprint (macOS has no PSS)"
+ },
+ "rows": [
+  {
+   "clients": 1,
+   "separate_stdio": {
+    "processes": 1,
+    "idle": {
+     "footprint_mib": 102.86,
+     "rss_mib": 121.09
+    },
+    "warm": {
+     "footprint_mib": 212.24,
+     "rss_mib": 237.8
+    }
+   },
+   "shared_http": {
+    "clients": 1,
+    "idle": {
+     "footprint_mib": 103.77,
+     "rss_mib": 121.78
+    },
+    "warm": {
+     "footprint_mib": 213.28,
+     "rss_mib": 238.78
+    }
+   }
+  },
+  {
+   "clients": 5,
+   "separate_stdio": {
+    "processes": 5,
+    "idle": {
+     "footprint_mib": 514.55,
+     "rss_mib": 605.64
+    },
+    "warm": {
+     "footprint_mib": 1060.53,
+     "rss_mib": 1188.31
+    }
+   },
+   "shared_http": {
+    "clients": 5,
+    "idle": {
+     "footprint_mib": 103.58,
+     "rss_mib": 121.59
+    },
+    "warm": {
+     "footprint_mib": 213.08,
+     "rss_mib": 238.58
+    }
+   }
+  },
+  {
+   "clients": 20,
+   "separate_stdio": {
+    "processes": 20,
+    "idle": {
+     "footprint_mib": 2060.64,
+     "rss_mib": 2267.55
+    },
+    "warm": {
+     "footprint_mib": 4255.39,
+     "rss_mib": 3631.5
+    }
+   },
+   "shared_http": {
+    "clients": 20,
+    "idle": {
+     "footprint_mib": 103.64,
+     "rss_mib": 121.66
+    },
+    "warm": {
+     "footprint_mib": 212.89,
+     "rss_mib": 238.39
+    }
+   }
+  }
+ ]
+}

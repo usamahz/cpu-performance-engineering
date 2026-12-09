@@ -1,0 +1,1211 @@
+{
+ "cases": 632,
+ "identical": 548,
+ "differing": 84,
+ "top1_same": 584,
+ "top3_same": 582,
+ "cases_with_results": 584,
+ "max_score_diff_on_matching_ids": 0.301,
+ "score_tolerance": 0.0015,
+ "by_group": {
+  "keyword/default": {
+   "cases": 53,
+   "identical": 53,
+   "problems": {}
+  },
+  "keyword/listed_only": {
+   "cases": 53,
+   "identical": 53,
+   "problems": {}
+  },
+  "keyword/lookup": {
+   "cases": 53,
+   "identical": 53,
+   "problems": {}
+  },
+  "keyword/one_source": {
+   "cases": 51,
+   "identical": 51,
+   "problems": {}
+  },
+  "keyword/prefer_boost": {
+   "cases": 51,
+   "identical": 51,
+   "problems": {}
+  },
+  "keyword/section": {
+   "cases": 53,
+   "identical": 53,
+   "problems": {}
+  },
+  "semantic/default": {
+   "cases": 53,
+   "identical": 32,
+   "problems": {
+    "score": 19,
+    "ids": 2
+   }
+  },
+  "semantic/listed_only": {
+   "cases": 53,
+   "identical": 38,
+   "problems": {
+    "score": 15
+   }
+  },
+  "semantic/lookup": {
+   "cases": 53,
+   "identical": 31,
+   "problems": {
+    "score": 20,
+    "order": 1,
+    "ids": 1
+   }
+  },
+  "semantic/one_source": {
+   "cases": 53,
+   "identical": 53,
+   "problems": {}
+  },
+  "semantic/prefer_boost": {
+   "cases": 53,
+   "identical": 32,
+   "problems": {
+    "score": 19,
+    "ids": 2
+   }
+  },
+  "semantic/section": {
+   "cases": 53,
+   "identical": 48,
+   "problems": {
+    "score": 5
+   }
+  }
+ },
+ "plans": {
+  "queries": 53,
+  "differing": 0,
+  "examples": []
+ },
+ "embeddings": {
+  "queries": 53,
+  "max_abs_diff": 8.940696716308594e-08,
+  "min_cosine": 0.9999999999999991
+ },
+ "index_form": {
+  "examples": [],
+  "mismatches": 0,
+  "passages": 1764
+ },
+ "failures": [
+  {
+   "mode": "semantic",
+   "variant": "default",
+   "query": "how do I use perf c2c to find false sharing",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    1130,
+    1492,
+    38,
+    1364,
+    1515,
+    1079,
+    1388,
+    62
+   ],
+   "rust_ids": [
+    1130,
+    1492,
+    38,
+    1364,
+    1515,
+    1079,
+    1388,
+    62
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "lookup",
+   "query": "how do I use perf c2c to find false sharing",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    1130,
+    1492,
+    38,
+    1364,
+    1515,
+    1079,
+    1388,
+    62,
+    1465,
+    991
+   ],
+   "rust_ids": [
+    1130,
+    1492,
+    38,
+    1364,
+    1515,
+    1079,
+    1388,
+    62,
+    1465,
+    991
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "listed_only",
+   "query": "how do I use perf c2c to find false sharing",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    38,
+    62,
+    1465,
+    991,
+    555,
+    552
+   ],
+   "rust_ids": [
+    38,
+    62,
+    1465,
+    991,
+    555,
+    552
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "prefer_boost",
+   "query": "how do I use perf c2c to find false sharing",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    1492,
+    38,
+    62,
+    1130,
+    1364,
+    1515,
+    1079,
+    1388
+   ],
+   "rust_ids": [
+    1492,
+    38,
+    62,
+    1130,
+    1364,
+    1515,
+    1079,
+    1388
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "default",
+   "query": "my p99 latency jumps when load increases, how should I measure it properly",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    719,
+    1540,
+    1598,
+    733,
+    1539,
+    74,
+    1573,
+    77
+   ],
+   "rust_ids": [
+    719,
+    1540,
+    1598,
+    733,
+    1539,
+    74,
+    1573,
+    77
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "lookup",
+   "query": "my p99 latency jumps when load increases, how should I measure it properly",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    719,
+    1540,
+    1598,
+    733,
+    1539,
+    74,
+    1573,
+    77,
+    1744,
+    738
+   ],
+   "rust_ids": [
+    719,
+    1540,
+    1598,
+    733,
+    1539,
+    74,
+    1573,
+    77,
+    1744,
+    738
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "listed_only",
+   "query": "my p99 latency jumps when load increases, how should I measure it properly",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    719,
+    1540,
+    733,
+    1539,
+    74,
+    77
+   ],
+   "rust_ids": [
+    719,
+    1540,
+    733,
+    1539,
+    74,
+    77
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "prefer_boost",
+   "query": "my p99 latency jumps when load increases, how should I measure it properly",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    1540,
+    1598,
+    719,
+    1573,
+    733,
+    1539,
+    74,
+    77
+   ],
+   "rust_ids": [
+    1540,
+    1598,
+    719,
+    1573,
+    733,
+    1539,
+    74,
+    77
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "default",
+   "query": "does hyperthreading help my workload",
+   "problems": [
+    "ids"
+   ],
+   "python_ids": [
+    1712,
+    1259,
+    1560,
+    1171,
+    1015,
+    1585,
+    1581,
+    5
+   ],
+   "rust_ids": [
+    1712,
+    1259,
+    1560,
+    1171,
+    1015,
+    1585,
+    5,
+    1683
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "lookup",
+   "query": "does hyperthreading help my workload",
+   "problems": [
+    "order"
+   ],
+   "python_ids": [
+    1712,
+    1259,
+    1560,
+    1171,
+    1015,
+    1585,
+    1581,
+    5,
+    1683,
+    1283
+   ],
+   "rust_ids": [
+    1712,
+    1259,
+    1560,
+    1171,
+    1015,
+    1585,
+    5,
+    1683,
+    1581,
+    1283
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "prefer_boost",
+   "query": "does hyperthreading help my workload",
+   "problems": [
+    "ids"
+   ],
+   "python_ids": [
+    1259,
+    1560,
+    1712,
+    1171,
+    1015,
+    1585,
+    1581,
+    5
+   ],
+   "rust_ids": [
+    1259,
+    1560,
+    1712,
+    1171,
+    1015,
+    1585,
+    5,
+    1683
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "default",
+   "query": "gcc -O3 says 'not vectorized: complicated access pattern' for my loop",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    1121,
+    1469,
+    492,
+    465,
+    998,
+    58,
+    1462,
+    409
+   ],
+   "rust_ids": [
+    1121,
+    1469,
+    492,
+    465,
+    998,
+    58,
+    1462,
+    409
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "lookup",
+   "query": "gcc -O3 says 'not vectorized: complicated access pattern' for my loop",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    1121,
+    1469,
+    492,
+    465,
+    998,
+    58,
+    1462,
+    409,
+    410,
+    510
+   ],
+   "rust_ids": [
+    1121,
+    1469,
+    492,
+    465,
+    998,
+    58,
+    1462,
+    409,
+    410,
+    510
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "listed_only",
+   "query": "gcc -O3 says 'not vectorized: complicated access pattern' for my loop",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    1469,
+    998,
+    58,
+    1462,
+    409,
+    410
+   ],
+   "rust_ids": [
+    1469,
+    998,
+    58,
+    1462,
+    409,
+    410
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "prefer_boost",
+   "query": "gcc -O3 says 'not vectorized: complicated access pattern' for my loop",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    492,
+    1121,
+    1469,
+    465,
+    998,
+    58,
+    1462,
+    409
+   ],
+   "rust_ids": [
+    492,
+    1121,
+    1469,
+    465,
+    998,
+    58,
+    1462,
+    409
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "default",
+   "query": "how do I pin threads to cores and keep memory on the local NUMA node",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    1518,
+    66,
+    65,
+    1517,
+    625,
+    1146,
+    609,
+    1151
+   ],
+   "rust_ids": [
+    1518,
+    66,
+    65,
+    1517,
+    625,
+    1146,
+    609,
+    1151
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "lookup",
+   "query": "how do I pin threads to cores and keep memory on the local NUMA node",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    1518,
+    66,
+    65,
+    1517,
+    625,
+    1146,
+    609,
+    1151,
+    630,
+    1285
+   ],
+   "rust_ids": [
+    1518,
+    66,
+    65,
+    1517,
+    625,
+    1146,
+    609,
+    1151,
+    630,
+    1285
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "prefer_boost",
+   "query": "how do I pin threads to cores and keep memory on the local NUMA node",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    66,
+    66,
+    1518,
+    1517,
+    625,
+    1146,
+    609,
+    1151
+   ],
+   "rust_ids": [
+    66,
+    66,
+    1518,
+    1517,
+    625,
+    1146,
+    609,
+    1151
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "default",
+   "query": "what does the Frontend_Bound metric in toplev mean",
+   "problems": [
+    "ids"
+   ],
+   "python_ids": [
+    1669,
+    92,
+    1412,
+    47,
+    1404,
+    999,
+    940,
+    491
+   ],
+   "rust_ids": [
+    1669,
+    92,
+    1093,
+    47,
+    1404,
+    1419,
+    999,
+    940
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "lookup",
+   "query": "what does the Frontend_Bound metric in toplev mean",
+   "problems": [
+    "ids"
+   ],
+   "python_ids": [
+    1669,
+    92,
+    1412,
+    47,
+    1404,
+    999,
+    940,
+    491,
+    167,
+    1093
+   ],
+   "rust_ids": [
+    1669,
+    92,
+    1093,
+    47,
+    1404,
+    1419,
+    999,
+    940,
+    491,
+    167
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "section",
+   "query": "what does the Frontend_Bound metric in toplev mean",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    1412,
+    1404
+   ],
+   "rust_ids": [
+    1412,
+    1404
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "prefer_boost",
+   "query": "what does the Frontend_Bound metric in toplev mean",
+   "problems": [
+    "ids"
+   ],
+   "python_ids": [
+    47,
+    1419,
+    1669,
+    92,
+    1412,
+    999,
+    940,
+    491
+   ],
+   "rust_ids": [
+    47,
+    1419,
+    1669,
+    92,
+    1404,
+    1093,
+    999,
+    940
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "default",
+   "query": "huge pages and TLB misses",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    216,
+    204,
+    1069,
+    1368,
+    632,
+    251,
+    1570,
+    18
+   ],
+   "rust_ids": [
+    216,
+    204,
+    1069,
+    1368,
+    632,
+    251,
+    1570,
+    18
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "lookup",
+   "query": "huge pages and TLB misses",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    216,
+    204,
+    1069,
+    1368,
+    632,
+    251,
+    1570,
+    18,
+    36,
+    1362
+   ],
+   "rust_ids": [
+    216,
+    204,
+    1069,
+    1368,
+    632,
+    251,
+    1570,
+    18,
+    36,
+    1362
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "prefer_boost",
+   "query": "huge pages and TLB misses",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    216,
+    1069,
+    204,
+    1368,
+    632,
+    251,
+    1570,
+    1068
+   ],
+   "rust_ids": [
+    216,
+    1069,
+    204,
+    1368,
+    632,
+    251,
+    1570,
+    1068
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "default",
+   "query": "lock-free queue performance",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    1135,
+    1497,
+    1506,
+    1144,
+    63,
+    49,
+    1406,
+    735
+   ],
+   "rust_ids": [
+    1135,
+    1497,
+    1506,
+    1144,
+    63,
+    49,
+    1406,
+    735
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "lookup",
+   "query": "lock-free queue performance",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    1135,
+    1497,
+    1506,
+    1144,
+    63,
+    49,
+    1406,
+    735,
+    1598,
+    1423
+   ],
+   "rust_ids": [
+    1135,
+    1497,
+    1506,
+    1144,
+    63,
+    49,
+    1406,
+    735,
+    1598,
+    1423
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "listed_only",
+   "query": "lock-free queue performance",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    63,
+    49,
+    735,
+    1544
+   ],
+   "rust_ids": [
+    63,
+    49,
+    735,
+    1544
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "prefer_boost",
+   "query": "lock-free queue performance",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    1487,
+    1487,
+    1135,
+    1144,
+    63,
+    49,
+    1406,
+    735
+   ],
+   "rust_ids": [
+    1487,
+    1487,
+    1135,
+    1144,
+    63,
+    49,
+    1406,
+    735
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "default",
+   "query": "PGO and BOLT for a large binary",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    59,
+    1463,
+    1473,
+    1125,
+    1124,
+    1737,
+    467,
+    220
+   ],
+   "rust_ids": [
+    59,
+    1463,
+    1473,
+    1125,
+    1124,
+    1737,
+    467,
+    220
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "lookup",
+   "query": "PGO and BOLT for a large binary",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    59,
+    1463,
+    1473,
+    1125,
+    1124,
+    1737,
+    467,
+    220,
+    207,
+    959
+   ],
+   "rust_ids": [
+    59,
+    1463,
+    1473,
+    1125,
+    1124,
+    1737,
+    467,
+    220,
+    207,
+    959
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "listed_only",
+   "query": "PGO and BOLT for a large binary",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    59,
+    1463,
+    1473,
+    1737,
+    220
+   ],
+   "rust_ids": [
+    59,
+    1463,
+    1473,
+    1737,
+    220
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "prefer_boost",
+   "query": "PGO and BOLT for a large binary",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    1473,
+    1473,
+    59,
+    1125,
+    1124,
+    1737,
+    467,
+    220
+   ],
+   "rust_ids": [
+    1473,
+    1473,
+    59,
+    1125,
+    1124,
+    1737,
+    467,
+    220
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "default",
+   "query": "coordinated omission in load testing",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    719,
+    75,
+    1574,
+    722,
+    1182,
+    1584,
+    977,
+    738
+   ],
+   "rust_ids": [
+    719,
+    75,
+    1574,
+    722,
+    1182,
+    1584,
+    977,
+    738
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "lookup",
+   "query": "coordinated omission in load testing",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    719,
+    75,
+    1574,
+    722,
+    1182,
+    1584,
+    977,
+    738,
+    1179,
+    77
+   ],
+   "rust_ids": [
+    719,
+    75,
+    1574,
+    722,
+    1182,
+    1584,
+    977,
+    738,
+    1179,
+    77
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "section",
+   "query": "coordinated omission in load testing",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    1306
+   ],
+   "rust_ids": [
+    1306
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "prefer_boost",
+   "query": "coordinated omission in load testing",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    75,
+    1599,
+    1574,
+    719,
+    722,
+    1182,
+    977,
+    738
+   ],
+   "rust_ids": [
+    75,
+    1599,
+    1574,
+    719,
+    722,
+    1182,
+    977,
+    738
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "default",
+   "query": "parse JSON at gigabytes per second",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    1111,
+    1446,
+    53,
+    1431,
+    1749,
+    1750,
+    1619,
+    1204
+   ],
+   "rust_ids": [
+    1111,
+    1446,
+    53,
+    1431,
+    1749,
+    1750,
+    1619,
+    1204
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "lookup",
+   "query": "parse JSON at gigabytes per second",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    1111,
+    1446,
+    53,
+    1431,
+    1749,
+    1750,
+    1619,
+    1204,
+    1618,
+    1664
+   ],
+   "rust_ids": [
+    1111,
+    1446,
+    53,
+    1431,
+    1749,
+    1750,
+    1619,
+    1204,
+    1618,
+    1664
+   ]
+  },
+  {
+   "mode": "semantic",
+   "variant": "listed_only",
+   "query": "parse JSON at gigabytes per second",
+   "problems": [
+    "score"
+   ],
+   "python_ids": [
+    53,
+    1749,
+    1750,
+    1619,
+    1618,
+    1664
+   ],
+   "rust_ids": [
+    53,
+    1749,
+    1750,
+    1619,
+    1618,
+    1664
+   ]
+  }
+ ]
+}
