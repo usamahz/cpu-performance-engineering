@@ -11,6 +11,7 @@ library_status), with 1, 5 and 20 sessions starting at the same moment, against:
   shared-http-40    this branch, one HTTP server, 40 search threads (as before the limit)
   shared-http       this branch, one HTTP server, default search-thread limit
   shared-helper-N   the same with passage search in the Rust helper process and N search threads
+  front-N           the Rust front end with N Python workers sharing its search engine
 
 A stdio session includes launching its server, because that is what a client
 configured with a command does on every start. A shared server is measured
@@ -181,7 +182,13 @@ def one(config: str, n: int, args, base, work: Path, run: int) -> list[dict]:
         if "-embed-" in config:  # shared-helper-embed-N: the helper also embeds the query
             extra["CPU_PERF_SEARCH_DAEMON_EMBED"] = "1"
     log = open(work / f"{config}-{n}-{run}.log", "w")
-    proc = subprocess.Popen([args.python, *common, "--transport", "http", "--port", str(port)], env=environment(src, extra), stdout=log, stderr=log)
+    cmd = [args.python, *common, "--transport", "http", "--port", str(port)]
+    if config.startswith("front-"):  # front-N: the Rust front end with N Python workers
+        if not (args.helper and args.model):
+            raise SystemExit("front needs --helper (the cpu-perf-search-poc binary) and --model")
+        cmd = [args.helper, "front", "--data-dir", str(data), "--model", args.model, "--port", str(port), "--python", args.python,
+               "--repo", str(REPO), "--python-workers", config.rsplit("-", 1)[1], "--worker-flags", " ".join(SERVE)]
+    proc = subprocess.Popen(cmd, env=environment(src, extra), stdout=log, stderr=log)
     try:
         deadline = time.time() + 120
         while True:
@@ -258,6 +265,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--fixture", required=True)
     ap.add_argument("--baseline-src", required=True, help="src directory of cpu-perf 0.1.1 (git archive mcp-v0.1.1 misc/mcp/src)")
+    ap.add_argument("--model", help="local directory of minishlab/potion-base-8M, for front configs")
     ap.add_argument("--helper", help="the built cpu-perf-search-poc binary, for shared-helper configs")
     ap.add_argument("--keep-failed-logs", help="directory to copy a shared server's log to when a session against it fails")
     ap.add_argument("--python", default=sys.executable)
@@ -265,6 +273,7 @@ def main() -> int:
     ap.add_argument("--configs", default=",".join(CONFIGS))
     ap.add_argument("--clients", default="1,5,20", type=lambda s: [int(x) for x in s.split(",")])
     ap.add_argument("--runs", type=int, default=3)
+    ap.add_argument("--raw", action="store_true", help="also record every session's timings (several MB)")
     args = ap.parse_args()
     base = questions(Path(args.fixture))
     rows: list[dict] = []
@@ -280,7 +289,12 @@ def main() -> int:
                         print(f"run {run + 1} {config:15} x{n:<2} {r['round']:4}: session p50 {mid:8.1f} ms, all done {r['wall_s']:6.2f} s, "
                               f"cpu {r['server_cpu_s']:6.2f} s, {r['server_footprint_mib']:7.1f} MiB, failed {len(r['sessions']) - len(ok)}", flush=True)
                     time.sleep(1)
-    Path(args.out).write_text(json.dumps({"host": host(), "runs": args.runs, "summary": summarise(rows), "rows": rows}, indent=1) + "\n")
+    summary = summarise(rows)
+    if not args.raw:  # the per-session timings are most of the file; the summary and per-run totals are what the README quotes
+        for r in rows:
+            sessions = r["sessions"]
+            r["sessions"], r["failed_sessions"] = len(sessions), sum("session_ms" not in s for s in sessions)
+    Path(args.out).write_text(json.dumps({"host": host(), "runs": args.runs, "summary": summary, "runs_detail": rows}, indent=1) + "\n")
     return 0
 
 

@@ -57,12 +57,20 @@ def cached_model_dir(name: str | None) -> Path | None:
 
 
 class SidecarRetriever(Retriever):
-    def __init__(self, store, embedder_getter=lambda: None, expander=None, *, path: str, workers: int = 8, model_dir: Path | None = None):
+    def __init__(self, store, embedder_getter=lambda: None, expander=None, *, path: str | None = None, workers: int = 8,
+                 model_dir: Path | None = None, attach: tuple[str, int, str, bool] | None = None):
+        """path: start the helper as a child. attach: (host, port, token, embeds) of one already running,
+        as the front end (`cpu-perf-search-poc front`) gives each of its Python workers."""
         super().__init__(store, embedder_getter, expander)
-        self.embeds = model_dir is not None  # the helper embeds queries; this process need not load the model
-        self._token = secrets.token_hex(16)
         self._local = threading.local()
         self._failed = False
+        self._proc = None
+        self._active = True
+        if attach is not None:
+            self._host, self._port, self._token, self.embeds = attach
+            return
+        self.embeds = model_dir is not None  # the helper embeds queries; this process need not load the model
+        self._token = secrets.token_hex(16)
         self._proc = subprocess.Popen(
             [path, "serve", "--db", str(store.path), "--port", "0", "--workers", str(workers), "--exit-on-stdin-close",
              *(["--model", str(model_dir), "--map-model"] if model_dir else ["--keyword-only"])],
@@ -81,7 +89,8 @@ class SidecarRetriever(Retriever):
         self._port = int(port)
 
     def close(self) -> None:
-        """Stop the helper. It also leaves on its own when this process does."""
+        """Stop the helper, if this process started it. It also leaves on its own when this process does."""
+        self._active = False
         proc, self._proc = self._proc, None
         if proc is not None and proc.poll() is None:
             proc.terminate()
@@ -125,7 +134,7 @@ class SidecarRetriever(Retriever):
     ) -> tuple[list[Passage], dict]:
         fallback = dict(limit=limit, boost_urls=boost_urls, sections=sections, source_url=source_url, per_source=per_source,
                         candidates=candidates, prefer_urls=prefer_urls, listed_only=listed_only)
-        if self._failed or self._proc is None:
+        if self._failed or not self._active:
             self.embeds = False  # the Python retriever embeds with this process's own model
             return super().search(query, **fallback)
         emb = None if self.embeds else self.embedder_getter()
@@ -149,6 +158,15 @@ class SidecarRetriever(Retriever):
 
 def make_retriever(store, embedder_getter, expander=None, embed_model: str | None = None) -> Retriever:
     """The helper-backed retriever when CPU_PERF_SEARCH_DAEMON names it, the Python one otherwise."""
+    url = os.environ.get("CPU_PERF_SEARCH_URL")
+    if url:  # a worker of the front end: the engine is already running
+        host, _, port = url.rpartition(":")
+        embeds = os.environ.get("CPU_PERF_SEARCH_EMBEDS") == "1"
+        try:
+            return SidecarRetriever(store, embedder_getter, expander, attach=(host, int(port), os.environ.get("CPU_PERF_SEARCH_TOKEN", ""), embeds))
+        except Exception as exc:
+            log.warning("search engine at %s unusable (%s: %s); using the Python retriever", url, type(exc).__name__, exc)
+            return Retriever(store, embedder_getter, expander)
     path = binary()
     if path:
         helper_embeds = os.environ.get("CPU_PERF_SEARCH_DAEMON_EMBED", "").strip().lower() in ("1", "true", "yes", "on")

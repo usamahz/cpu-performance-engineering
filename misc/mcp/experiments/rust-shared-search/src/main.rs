@@ -10,6 +10,13 @@
 //! it runs this binary as its search helper (`cpu_perf/library/sidecar.py`):
 //! `--keyword-only --port 0 --exit-on-stdin-close`, token in CPU_PERF_SEARCH_TOKEN.
 //!
+//!   cpu-perf-search-poc front --data-dir DIR --model MODEL_DIR [--port 8000] [--python python3]
+//!                             [--python-workers 4] [--repo DIR] [--worker-flags "--no-live-fetch ..."]
+//!
+//! `front` is the whole server: it runs N Python `cpu-perf` servers as workers
+//! and gives each MCP request, unchanged, to the least busy one, while doing
+//! their passage searches itself with one shared engine and model.
+//!
 //! `serve` exposes one MCP tool, `lookup` (scope "sources" only), in the same
 //! stateless JSON mode `cpu-perf serve --transport http` uses. `dump` answers
 //! the cases of a Python golden file so the two can be compared.
@@ -171,6 +178,181 @@ fn open(args: &Args) -> Result<Arc<Engine>> {
     Ok(Arc::new(Engine::open(&db, model.as_deref(), args.get("map-model").is_some())?))
 }
 
+/// POST /internal/search: a search for a Python server, which may send its own query embedding.
+fn internal_search(engine: Arc<Engine>, gate: Arc<Semaphore>, token: Option<String>) -> axum::routing::MethodRouter {
+    axum::routing::post(move |headers: axum::http::HeaderMap, axum::Json(req): axum::Json<InternalSearch>| {
+        let (engine, gate, token) = (engine.clone(), gate.clone(), token.clone());
+        async move {
+            let given = headers.get("x-cpu-perf-token").and_then(|v| v.to_str().ok());
+            if token.as_deref().is_some_and(|t| given != Some(t)) {
+                return Err(axum::http::StatusCode::FORBIDDEN);
+            }
+            let permit = gate.acquire_owned().await.map_err(|_| axum::http::StatusCode::SERVICE_UNAVAILABLE)?;
+            let (passages, meta) = tokio::task::spawn_blocking(move || {
+                let _permit = permit;
+                if req.embed {
+                    engine.search(&req.query, &req.opts, true)
+                } else {
+                    engine.search_with_vector(&req.query, &req.opts, req.qvec.as_deref())
+                }
+            })
+            .await
+            .map_err(|_| axum::http::StatusCode::INTERNAL_SERVER_ERROR)?;
+            Ok::<_, axum::http::StatusCode>(axum::Json(json!({"passages": passages, "meta": meta})))
+        }
+    })
+}
+
+struct Worker {
+    url: String,
+    busy: std::sync::atomic::AtomicUsize,
+}
+
+struct Front {
+    workers: Vec<Worker>,
+    client: reqwest::Client,
+    next: std::sync::atomic::AtomicUsize,
+}
+
+const FORWARDED: [&str; 5] = ["content-type", "accept", "mcp-protocol-version", "mcp-session-id", "authorization"];
+
+fn plain(status: u16, text: &str) -> axum::response::Response {
+    axum::response::Response::builder().status(status).body(axum::body::Body::from(text.to_string())).unwrap()
+}
+
+/// POST /mcp on the front end: hand the request, untouched, to the Python
+/// worker with the fewest requests in hand, and return its answer untouched.
+async fn proxy(front: Arc<Front>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> axum::response::Response {
+    use std::sync::atomic::Ordering::Relaxed;
+    // the same DNS-rebinding guard the Python server applies: loopback names only
+    let host = headers.get("host").and_then(|v| v.to_str().ok()).unwrap_or("");
+    let name = host.rsplit_once(':').map_or(host, |(h, p)| if p.bytes().all(|b| b.is_ascii_digit()) { h } else { host });
+    if !matches!(name, "127.0.0.1" | "localhost" | "[::1]") {
+        return plain(421, "Invalid Host header");
+    }
+    let n = front.workers.len();
+    let start = front.next.fetch_add(1, Relaxed) % n;
+    let mut order: Vec<usize> = (0..n).map(|i| (start + i) % n).collect();
+    order.sort_by_key(|i| front.workers[*i].busy.load(Relaxed));
+    for i in order.into_iter().take(2) {
+        let w = &front.workers[i];
+        let mut req = front.client.post(&w.url).body(body.clone());
+        for h in FORWARDED {
+            if let Some(v) = headers.get(h).and_then(|v| v.to_str().ok()) {
+                req = req.header(h, v);
+            }
+        }
+        w.busy.fetch_add(1, Relaxed);
+        let sent = req.send().await;
+        let out = match sent {
+            Ok(resp) => {
+                let status = resp.status().as_u16();
+                let kind = resp.headers().get("content-type").and_then(|v| v.to_str().ok()).map(str::to_string);
+                match resp.bytes().await {
+                    Ok(bytes) => {
+                        let mut b = axum::response::Response::builder().status(status);
+                        if let Some(k) = kind {
+                            b = b.header("content-type", k);
+                        }
+                        Some(b.body(axum::body::Body::from(bytes)).unwrap())
+                    }
+                    Err(_) => Some(plain(502, "worker closed the connection")),
+                }
+            }
+            Err(e) if e.is_connect() => None, // that worker is gone: try the next
+            Err(_) => Some(plain(502, "worker did not answer")),
+        };
+        w.busy.fetch_sub(1, Relaxed);
+        if let Some(resp) = out {
+            return resp;
+        }
+    }
+    plain(503, "no worker available")
+}
+
+fn random_token() -> String {
+    use std::io::Read;
+    let mut raw = [0u8; 16];
+    if std::fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(&mut raw)).is_err() {
+        let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+        raw = (t ^ ((std::process::id() as u128) << 64)).to_le_bytes();
+    }
+    raw.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// The front end: this process answers on the public port, owns the search
+/// engine and the model, and runs N Python servers as workers. Every MCP
+/// request goes to a worker unchanged, so every tool behaves exactly as the
+/// Python server does; the workers send their passage searches back here.
+async fn front(args: Args) -> Result<()> {
+    let data = PathBuf::from(args.need("data-dir")?);
+    let model = args.get("model").map(PathBuf::from);
+    let engine = Arc::new(Engine::open(&data.join("library.sqlite"), model.as_deref(), true)?);
+    let count: usize = args.get("python-workers").unwrap_or("4").parse().context("--python-workers")?;
+    let searches: usize = args.get("workers").unwrap_or("8").parse().context("--workers")?;
+    let host = args.get("host").unwrap_or("127.0.0.1");
+    let port: u16 = args.get("port").unwrap_or("8000").parse().context("--port")?;
+    let python = args.get("python").unwrap_or("python3");
+    let token = random_token();
+    let listener = tokio::net::TcpListener::bind((host, port)).await.with_context(|| format!("binding {host}:{port}"))?;
+    let port = listener.local_addr()?.port();
+
+    let client = reqwest::Client::builder().pool_max_idle_per_host(64).tcp_nodelay(true).build()?;
+    let mut children = Vec::new();
+    let mut workers = Vec::new();
+    for _ in 0..count.max(1) {
+        let free = std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
+        let mut cmd = std::process::Command::new(python);
+        cmd.args(["-m", "cpu_perf", "serve", "--transport", "http", "--host", "127.0.0.1", "--port", &free.to_string()]);
+        cmd.arg("--data-dir").arg(&data);
+        if let Some(repo) = args.get("repo") {
+            cmd.args(["--repo", repo]);
+        }
+        cmd.args(args.get("worker-flags").unwrap_or("").split_whitespace());
+        cmd.env("CPU_PERF_SEARCH_URL", format!("127.0.0.1:{port}"))
+            .env("CPU_PERF_SEARCH_TOKEN", &token)
+            .env("CPU_PERF_SEARCH_EMBEDS", if model.is_some() { "1" } else { "0" })
+            .env("CPU_PERF_EXIT_WITH_PARENT", "1")
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null());
+        children.push(cmd.spawn().with_context(|| format!("starting {python}"))?);
+        workers.push(Worker { url: format!("http://127.0.0.1:{free}/mcp"), busy: Default::default() });
+    }
+    for (w, child) in workers.iter().zip(children.iter_mut()) {
+        let health = w.url.replace("/mcp", "/healthz");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(120);
+        while client.get(&health).send().await.map(|r| !r.status().is_success()).unwrap_or(true) {
+            if child.try_wait()?.is_some() || std::time::Instant::now() > deadline {
+                for c in &mut children {
+                    let _ = c.kill();
+                }
+                bail!("a Python worker did not start");
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+    }
+    let state = Arc::new(Front { workers, client, next: Default::default() });
+    let app = axum::Router::new()
+        .route("/internal/search", internal_search(engine.clone(), Arc::new(Semaphore::new(searches)), Some(token)))
+        .route("/healthz", axum::routing::get(move || async move { axum::Json(json!({"status": "ok", "server": "cpu-perf front", "python_workers": count})) }))
+        .route(
+            "/mcp",
+            axum::routing::post(move |headers: axum::http::HeaderMap, body: axum::body::Bytes| proxy(state.clone(), headers, body))
+                .fallback(|| async { plain(405, "Method Not Allowed") }),
+        );
+    eprintln!("cpu-perf front serving http://{host}:{port}/mcp ({count} Python workers)");
+    let served = axum::serve(listener, app)
+        .with_graceful_shutdown(async {
+            let _ = tokio::signal::ctrl_c().await;
+        })
+        .await;
+    for c in &mut children {
+        let _ = c.kill();
+        let _ = c.wait();
+    }
+    Ok(served?)
+}
+
 async fn serve(args: Args) -> Result<()> {
     let engine = open(&args)?;
     let workers: usize = args.get("workers").unwrap_or("8").parse().context("--workers")?;
@@ -211,30 +393,7 @@ async fn serve(args: Args) -> Result<()> {
         )
         .route(
             "/internal/search",
-            axum::routing::post({
-                let (engine, gate, token) = (engine.clone(), gate.clone(), token.clone());
-                move |headers: axum::http::HeaderMap, axum::Json(req): axum::Json<InternalSearch>| {
-                    let (engine, gate, token) = (engine.clone(), gate.clone(), token.clone());
-                    async move {
-                        let given = headers.get("x-cpu-perf-token").and_then(|v| v.to_str().ok());
-                        if token.as_deref().is_some_and(|t| given != Some(t)) {
-                            return Err(axum::http::StatusCode::FORBIDDEN);
-                        }
-                        let permit = gate.acquire_owned().await.map_err(|_| axum::http::StatusCode::SERVICE_UNAVAILABLE)?;
-                        let (passages, meta) = tokio::task::spawn_blocking(move || {
-                            let _permit = permit;
-                            if req.embed {
-                                engine.search(&req.query, &req.opts, true)
-                            } else {
-                                engine.search_with_vector(&req.query, &req.opts, req.qvec.as_deref())
-                            }
-                        })
-                        .await
-                        .map_err(|_| axum::http::StatusCode::INTERNAL_SERVER_ERROR)?;
-                        Ok(axum::Json(json!({"passages": passages, "meta": meta})))
-                    }
-                }
-            }),
+            internal_search(engine.clone(), gate.clone(), token.clone()),
         )
         .nest_service("/mcp", mcp);
     let listener = tokio::net::TcpListener::bind((host, port)).await.with_context(|| format!("binding {host}:{port}"))?;
@@ -348,6 +507,7 @@ fn main() -> Result<()> {
     let args = Args::parse(rest)?;
     match cmd.as_str() {
         "serve" => tokio::runtime::Builder::new_multi_thread().enable_all().build()?.block_on(serve(args)),
+        "front" => tokio::runtime::Builder::new_multi_thread().enable_all().build()?.block_on(front(args)),
         "dump" => dump(args),
         "profile" => profile(args),
         other => bail!("unknown command {other}"),

@@ -420,6 +420,63 @@ with time rather than with requests, such as the maintenance pass.
   on every call. Whether any of this can shrink without hurting answers
   needs a relevance evaluation on a real library, which was not available.
 
+## The Rust front end
+
+The remaining slow case was many clients calling at the same instant: one
+Python process handles the protocol and the non-search work of every request
+under one interpreter lock. `cpu-perf-search-poc front` removes that limit
+without porting any tool:
+
+- It listens on the public port, owns the search engine and the model, and
+  starts N Python `cpu-perf` servers as workers.
+- Each MCP request goes, unchanged, to the worker with the fewest requests in
+  hand, and the answer comes back unchanged. Every tool, resource and prompt
+  therefore behaves exactly as the Python server does.
+- The workers send their passage searches back to the front end
+  (`CPU_PERF_SEARCH_URL`, set for them), so there is one engine and one model
+  however many workers run, and no worker loads the model to search.
+- Workers exit when the front end does, including when it is killed (checked
+  with `kill -9`: both workers gone within 3 s). It accepts loopback `Host`
+  names only, as the Python server does, and the search endpoint needs the
+  per-start token.
+
+`scripts/e2e.py`, 14,112-passage fixture, five runs, median of each run's
+median; "ten more calls" also shows the pooled p95.
+
+| Clients | | Original stdio | Python + helper | Front, 2 workers | Front, 4 workers | Front, 8 workers |
+|---:|---|---:|---:|---:|---:|---:|
+| 1 | Session start plus ten calls | 575 ms | 37 ms | 39 ms | 35 ms | 34 ms |
+| 1 | Ten more calls | 37 ms | 21 ms | 22 ms | 23 ms | 24 ms |
+| 5 | Ten more calls | 40 ms | 51 ms | 37 ms | 36 ms | 37 ms |
+| 20 | Session start plus ten calls | 1,885 ms | 228 ms | 192 ms | 162 ms | 157 ms |
+| 20 | Ten more calls, all busy | 93 (176) ms | 184 (435) ms | 124 (133) ms | 95 (126) ms | 95 (102) ms |
+| 20 | Server CPU for the test | 22.45 s | 0.90 s | 1.22 s | 1.47 s | 1.60 s |
+| 20 | Server memory | 4,736 MiB | 221 MiB | 349 MiB | 583 MiB | 1,018 MiB |
+
+No session failed. With four workers, twenty clients calling at once are
+served as fast as twenty separate processes (95 against 93 ms) with a
+steadier tail, at an eighth of the memory and a fifteenth of the CPU. Eight
+workers add memory and nothing else. That every configuration with enough
+parallelism stops near 95 ms suggests the single Python test client is the
+limit there; this was not verified.
+
+The cost is memory: about 107 MiB per worker (the Python process with the
+list and its index, no model). Two workers is the middle setting: 124 ms and
+349 MiB.
+
+Limits of the front end as written:
+
+- A worker that dies is skipped, not restarted.
+- Each worker keeps its own result cache, so a repeated question is only a
+  cache hit when it reaches the same worker.
+- Every worker runs the maintenance loop; the existing `crawl.lock` decides
+  which one crawls, as it does for separate stdio servers today. Crawling
+  through the front end was not tested (auto-index was off in every run).
+- Requests are forwarded whole and answered whole; server-sent event streams
+  are not proxied. The Python server is run in its JSON-response mode, where
+  it does not use them.
+- `SIGINT` stops it cleanly; `SIGTERM` is not handled (workers still leave).
+
 ## What the POC supports
 
 One MCP tool, `lookup`, for `scope="sources"`, over streamable HTTP in the same
@@ -684,6 +741,7 @@ python scripts/report.py results.json
 `git archive mcp-v0.1.1 misc/mcp/src | tar -x -C /tmp/base` then
 `python scripts/e2e.py --fixture $FX --baseline-src /tmp/base/misc/mcp/src --out e2e.json`
 runs the end-to-end sessions.
+Add `--helper target/release/cpu-perf-search-poc --model $MODEL --configs front-4` for the front end.
 Add `--helper target/release/cpu-perf-search-poc --configs shared-http,shared-helper-2`
 for the search helper, or run any server with
 `CPU_PERF_SEARCH_DAEMON=/path/to/cpu-perf-search-poc`.
@@ -706,6 +764,7 @@ regenerate it with `build_fixture.py --constants` if that module changes.
 - `results/shared-search-results-rust-map-model.json`: the `--map-model` runs.
 - `results/shared-python-workers-{1,2}.json`: Python with the search-thread limit.
 - `results/e2e-sessions.json`, `results/e2e-sessions-thread-limits.json`: the end-to-end sessions.
+- `results/e2e-sessions-front.json`: the Rust front end.
 - `results/e2e-sessions-real-size.json`, `results/shared-python-helper-embed.json`,
   `results/soak-python-helper.json`: the realistic-size section.
 - `results/e2e-sessions-helper.json`, `results/shared-python-helper.json`,
@@ -713,3 +772,6 @@ regenerate it with `build_fixture.py --constants` if that module changes.
   the search helper and the engine after the passage cache.
 - `results/stdio-fleet.json`: separate stdio servers against one shared server.
 - `results/parity-*.json`: parity reports against both references, both fixtures.
+
+The `e2e-sessions*.json` files hold the summary and each run's totals. Per-session timings were dropped
+to keep them small; `scripts/e2e.py --raw` records them.
