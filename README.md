@@ -4,6 +4,11 @@
 
 [![Links](https://github.com/usamahz/cpu-performance-engineering/actions/workflows/links.yml/badge.svg)](https://github.com/usamahz/cpu-performance-engineering/actions/workflows/links.yml) [![Quality](https://github.com/usamahz/cpu-performance-engineering/actions/workflows/quality.yml/badge.svg)](https://github.com/usamahz/cpu-performance-engineering/actions/workflows/quality.yml) [![Entries](https://img.shields.io/badge/entries-304-1f6feb)](#contents) [![Benchmarks](https://img.shields.io/badge/benchmarks-14%20runnable-1f6feb)](misc/benchmarks/README.md) [![MCP](https://img.shields.io/badge/MCP-server-1f6feb)](misc/mcp/README.md) [![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE) [![Stars](https://img.shields.io/github/stars/usamahz/cpu-performance-engineering?style=flat&color=555)](https://github.com/usamahz/cpu-performance-engineering/stargazers)
 
+<p align="center">
+  <a href="https://trendshift.io/repositories/264078"><img src="https://trendshift.io/api/badge/trendshift/repositories/264078/daily?language=C" alt="Trendshift C Repository of the Day" width="250"></a>
+  <a href="https://trendshift.io/repositories/264078"><img src="https://trendshift.io/api/badge/trendshift/repositories/264078/weekly?language=C" alt="Trendshift C Repository of the Week" width="250"></a>
+</p>
+
 CPU performance engineering measures where a program spends time on the CPU
 and tests which changes improve it. The
 [reading path at cpuperf.com](https://cpuperf.com/learn/) orders primary
