@@ -207,3 +207,17 @@ def test_a_slow_live_read_returns_before_the_client_times_out(tmp_path, site):
     again = lib.read(ts[0].url)
     assert again.status == "indexed" and "forwarding" in again.text
     assert site.hits["/slow/manual.pdf"] == 1  # the second call did not download again
+
+
+def test_a_missing_search_helper_falls_back_to_the_python_retriever(tmp_path, monkeypatch):
+    from cpu_perf.library.retrieve import Retriever
+    from cpu_perf.library.sidecar import SidecarRetriever, make_retriever
+    from cpu_perf.library.store import Store
+
+    store = Store(tmp_path / "library.sqlite")
+    monkeypatch.delenv("CPU_PERF_SEARCH_DAEMON", raising=False)
+    assert type(make_retriever(store, lambda: None)) is Retriever
+    monkeypatch.setenv("CPU_PERF_SEARCH_DAEMON", str(tmp_path / "no-such-binary"))
+    r = make_retriever(store, lambda: None)
+    assert type(r) is Retriever and not isinstance(r, SidecarRetriever)
+    assert r.search("false sharing")[0] == []
