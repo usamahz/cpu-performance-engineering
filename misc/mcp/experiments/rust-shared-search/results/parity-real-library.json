@@ -1,0 +1,176 @@
+{
+ "golden": {
+  "cases": 634,
+  "identical": 634,
+  "differing": 0,
+  "top1_same": 600,
+  "top3_same": 600,
+  "cases_with_results": 600,
+  "max_score_diff_on_matching_ids": 0.0,
+  "score_tolerance": 0.0015,
+  "by_group": {
+   "keyword/default": {
+    "cases": 53,
+    "identical": 53,
+    "problems": {}
+   },
+   "keyword/listed_only": {
+    "cases": 53,
+    "identical": 53,
+    "problems": {}
+   },
+   "keyword/lookup": {
+    "cases": 53,
+    "identical": 53,
+    "problems": {}
+   },
+   "keyword/one_source": {
+    "cases": 52,
+    "identical": 52,
+    "problems": {}
+   },
+   "keyword/prefer_boost": {
+    "cases": 52,
+    "identical": 52,
+    "problems": {}
+   },
+   "keyword/section": {
+    "cases": 53,
+    "identical": 53,
+    "problems": {}
+   },
+   "semantic/default": {
+    "cases": 53,
+    "identical": 53,
+    "problems": {}
+   },
+   "semantic/listed_only": {
+    "cases": 53,
+    "identical": 53,
+    "problems": {}
+   },
+   "semantic/lookup": {
+    "cases": 53,
+    "identical": 53,
+    "problems": {}
+   },
+   "semantic/one_source": {
+    "cases": 53,
+    "identical": 53,
+    "problems": {}
+   },
+   "semantic/prefer_boost": {
+    "cases": 53,
+    "identical": 53,
+    "problems": {}
+   },
+   "semantic/section": {
+    "cases": 53,
+    "identical": 53,
+    "problems": {}
+   }
+  },
+  "plans": {
+   "queries": 53,
+   "differing": 0,
+   "examples": []
+  },
+  "embeddings": {
+   "queries": 53,
+   "max_abs_diff": 8.940696716308594e-08,
+   "min_cosine": 0.9999999999999991
+  },
+  "index_form": {
+   "examples": [],
+   "mismatches": 0,
+   "passages": 14402
+  }
+ },
+ "golden-stable-ties": {
+  "cases": 634,
+  "identical": 634,
+  "differing": 0,
+  "top1_same": 600,
+  "top3_same": 600,
+  "cases_with_results": 600,
+  "max_score_diff_on_matching_ids": 0.0,
+  "score_tolerance": 0.0015,
+  "by_group": {
+   "keyword/default": {
+    "cases": 53,
+    "identical": 53,
+    "problems": {}
+   },
+   "keyword/listed_only": {
+    "cases": 53,
+    "identical": 53,
+    "problems": {}
+   },
+   "keyword/lookup": {
+    "cases": 53,
+    "identical": 53,
+    "problems": {}
+   },
+   "keyword/one_source": {
+    "cases": 52,
+    "identical": 52,
+    "problems": {}
+   },
+   "keyword/prefer_boost": {
+    "cases": 52,
+    "identical": 52,
+    "problems": {}
+   },
+   "keyword/section": {
+    "cases": 53,
+    "identical": 53,
+    "problems": {}
+   },
+   "semantic/default": {
+    "cases": 53,
+    "identical": 53,
+    "problems": {}
+   },
+   "semantic/listed_only": {
+    "cases": 53,
+    "identical": 53,
+    "problems": {}
+   },
+   "semantic/lookup": {
+    "cases": 53,
+    "identical": 53,
+    "problems": {}
+   },
+   "semantic/one_source": {
+    "cases": 53,
+    "identical": 53,
+    "problems": {}
+   },
+   "semantic/prefer_boost": {
+    "cases": 53,
+    "identical": 53,
+    "problems": {}
+   },
+   "semantic/section": {
+    "cases": 53,
+    "identical": 53,
+    "problems": {}
+   }
+  },
+  "plans": {
+   "queries": 53,
+   "differing": 0,
+   "examples": []
+  },
+  "embeddings": {
+   "queries": 53,
+   "max_abs_diff": 8.940696716308594e-08,
+   "min_cosine": 0.9999999999999991
+  },
+  "index_form": {
+   "examples": [],
+   "mismatches": 0,
+   "passages": 14402
+  }
+ }
+}

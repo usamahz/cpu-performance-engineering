@@ -1,0 +1,591 @@
+{
+  "python": "3.14.0 (main, Oct 10 2025, 12:47:49) [Clang 20.1.4 ]",
+  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.43",
+  "baseline": "<cpu-perf-0.1.1-environment>/lib/python3.14/site-packages",
+  "patched_source": "<checkout>/misc/mcp/src",
+  "base_commit": "deb5a0bac46760503b6f4a2608bdfed470c8532e",
+  "runs": [
+    {
+      "repeat": 0,
+      "variant": "baseline",
+      "startup": {
+        "idle": {
+          "pss_mib": 176.8857421875,
+          "rss_mib": 186.9375,
+          "swap_pss_mib": 0.0,
+          "database_fds": 2,
+          "threads": 15,
+          "model_loaded": true
+        },
+        "after_semantic_ready_search": {
+          "pss_mib": 193.443359375,
+          "rss_mib": 203.5234375,
+          "swap_pss_mib": 0.0,
+          "database_fds": 2,
+          "threads": 29,
+          "model_loaded": true
+        },
+        "first_response_seconds": 0.08444946794770658,
+        "first_response_semantic_hits": 4,
+        "first_response_keyword_hits": 1,
+        "model_ready_seconds_after_first_request": 0.08446403685957193,
+        "search_signature": [
+          [
+            1,
+            "False sharing between cores on one cache line slows concurrent writes. Padding separates writers.",
+            39.344,
+            [
+              "expansion",
+              "keyword",
+              "semantic"
+            ]
+          ],
+          [
+            2,
+            "Memory bandwidth limits streaming throughput. The roofline model relates bandwidth and arithmetic intensity.",
+            16.129,
+            [
+              "semantic"
+            ]
+          ],
+          [
+            4,
+            "Profiling CPU stalls with hardware performance counters helps identify the workload bottleneck.",
+            15.873,
+            [
+              "semantic"
+            ]
+          ],
+          [
+            3,
+            "Tail latency requires a latency histogram and a careful load generator to avoid coordinated omission.",
+            15.625,
+            [
+              "semantic"
+            ]
+          ]
+        ]
+      },
+      "churn": {
+        "before": {
+          "pss_mib": 18.98046875,
+          "rss_mib": 27.59765625,
+          "swap_pss_mib": 0.0,
+          "database_fds": 1,
+          "threads": 1
+        },
+        "after_30_retired_threads": {
+          "pss_mib": 37.640625,
+          "rss_mib": 46.3828125,
+          "swap_pss_mib": 0.0,
+          "database_fds": 31,
+          "threads": 1
+        },
+        "after_60_retired_threads": {
+          "pss_mib": 56.1640625,
+          "rss_mib": 64.90625,
+          "swap_pss_mib": 0.0,
+          "database_fds": 61,
+          "threads": 1
+        },
+        "after_forced_gc": {
+          "pss_mib": 35.48046875,
+          "rss_mib": 44.22265625,
+          "swap_pss_mib": 0.0,
+          "database_fds": 61,
+          "threads": 1
+        },
+        "cyclic_gc_disabled_during_churn": true
+      }
+    },
+    {
+      "repeat": 0,
+      "variant": "patched",
+      "startup": {
+        "idle": {
+          "pss_mib": 107.927734375,
+          "rss_mib": 116.73828125,
+          "swap_pss_mib": 0.0,
+          "database_fds": 2,
+          "threads": 2,
+          "model_loaded": false
+        },
+        "after_semantic_ready_search": {
+          "pss_mib": 193.81640625,
+          "rss_mib": 204.07421875,
+          "swap_pss_mib": 0.0,
+          "database_fds": 2,
+          "threads": 29,
+          "model_loaded": true
+        },
+        "first_response_seconds": 0.0042649428360164165,
+        "first_response_semantic_hits": 0,
+        "first_response_keyword_hits": 1,
+        "model_ready_seconds_after_first_request": 0.22933611902408302,
+        "search_signature": [
+          [
+            1,
+            "False sharing between cores on one cache line slows concurrent writes. Padding separates writers.",
+            39.344,
+            [
+              "expansion",
+              "keyword",
+              "semantic"
+            ]
+          ],
+          [
+            2,
+            "Memory bandwidth limits streaming throughput. The roofline model relates bandwidth and arithmetic intensity.",
+            16.129,
+            [
+              "semantic"
+            ]
+          ],
+          [
+            4,
+            "Profiling CPU stalls with hardware performance counters helps identify the workload bottleneck.",
+            15.873,
+            [
+              "semantic"
+            ]
+          ],
+          [
+            3,
+            "Tail latency requires a latency histogram and a careful load generator to avoid coordinated omission.",
+            15.625,
+            [
+              "semantic"
+            ]
+          ]
+        ]
+      },
+      "churn": {
+        "before": {
+          "pss_mib": 19.4189453125,
+          "rss_mib": 28.0546875,
+          "swap_pss_mib": 0.0,
+          "database_fds": 1,
+          "threads": 1
+        },
+        "after_30_retired_threads": {
+          "pss_mib": 19.8408203125,
+          "rss_mib": 28.6015625,
+          "swap_pss_mib": 0.0,
+          "database_fds": 2,
+          "threads": 1
+        },
+        "after_60_retired_threads": {
+          "pss_mib": 19.8408203125,
+          "rss_mib": 28.6015625,
+          "swap_pss_mib": 0.0,
+          "database_fds": 2,
+          "threads": 1
+        },
+        "after_forced_gc": {
+          "pss_mib": 19.8408203125,
+          "rss_mib": 28.6015625,
+          "swap_pss_mib": 0.0,
+          "database_fds": 2,
+          "threads": 1
+        },
+        "cyclic_gc_disabled_during_churn": true
+      }
+    },
+    {
+      "repeat": 1,
+      "variant": "patched",
+      "startup": {
+        "idle": {
+          "pss_mib": 107.9384765625,
+          "rss_mib": 116.74609375,
+          "swap_pss_mib": 0.0,
+          "database_fds": 2,
+          "threads": 2,
+          "model_loaded": false
+        },
+        "after_semantic_ready_search": {
+          "pss_mib": 194.7646484375,
+          "rss_mib": 205.01953125,
+          "swap_pss_mib": 0.0,
+          "database_fds": 2,
+          "threads": 29,
+          "model_loaded": true
+        },
+        "first_response_seconds": 0.0055272639729082584,
+        "first_response_semantic_hits": 0,
+        "first_response_keyword_hits": 1,
+        "model_ready_seconds_after_first_request": 0.265013171127066,
+        "search_signature": [
+          [
+            1,
+            "False sharing between cores on one cache line slows concurrent writes. Padding separates writers.",
+            39.344,
+            [
+              "expansion",
+              "keyword",
+              "semantic"
+            ]
+          ],
+          [
+            2,
+            "Memory bandwidth limits streaming throughput. The roofline model relates bandwidth and arithmetic intensity.",
+            16.129,
+            [
+              "semantic"
+            ]
+          ],
+          [
+            4,
+            "Profiling CPU stalls with hardware performance counters helps identify the workload bottleneck.",
+            15.873,
+            [
+              "semantic"
+            ]
+          ],
+          [
+            3,
+            "Tail latency requires a latency histogram and a careful load generator to avoid coordinated omission.",
+            15.625,
+            [
+              "semantic"
+            ]
+          ]
+        ]
+      },
+      "churn": {
+        "before": {
+          "pss_mib": 19.412109375,
+          "rss_mib": 28.0234375,
+          "swap_pss_mib": 0.0,
+          "database_fds": 1,
+          "threads": 1
+        },
+        "after_30_retired_threads": {
+          "pss_mib": 19.833984375,
+          "rss_mib": 28.5703125,
+          "swap_pss_mib": 0.0,
+          "database_fds": 2,
+          "threads": 1
+        },
+        "after_60_retired_threads": {
+          "pss_mib": 19.833984375,
+          "rss_mib": 28.5703125,
+          "swap_pss_mib": 0.0,
+          "database_fds": 2,
+          "threads": 1
+        },
+        "after_forced_gc": {
+          "pss_mib": 19.833984375,
+          "rss_mib": 28.5703125,
+          "swap_pss_mib": 0.0,
+          "database_fds": 2,
+          "threads": 1
+        },
+        "cyclic_gc_disabled_during_churn": true
+      }
+    },
+    {
+      "repeat": 1,
+      "variant": "baseline",
+      "startup": {
+        "idle": {
+          "pss_mib": 176.94921875,
+          "rss_mib": 187.05859375,
+          "swap_pss_mib": 0.0,
+          "database_fds": 2,
+          "threads": 15,
+          "model_loaded": true
+        },
+        "after_semantic_ready_search": {
+          "pss_mib": 193.4482421875,
+          "rss_mib": 203.5859375,
+          "swap_pss_mib": 0.0,
+          "database_fds": 2,
+          "threads": 29,
+          "model_loaded": true
+        },
+        "first_response_seconds": 0.08728829212486744,
+        "first_response_semantic_hits": 4,
+        "first_response_keyword_hits": 1,
+        "model_ready_seconds_after_first_request": 0.08730372600257397,
+        "search_signature": [
+          [
+            1,
+            "False sharing between cores on one cache line slows concurrent writes. Padding separates writers.",
+            39.344,
+            [
+              "expansion",
+              "keyword",
+              "semantic"
+            ]
+          ],
+          [
+            2,
+            "Memory bandwidth limits streaming throughput. The roofline model relates bandwidth and arithmetic intensity.",
+            16.129,
+            [
+              "semantic"
+            ]
+          ],
+          [
+            4,
+            "Profiling CPU stalls with hardware performance counters helps identify the workload bottleneck.",
+            15.873,
+            [
+              "semantic"
+            ]
+          ],
+          [
+            3,
+            "Tail latency requires a latency histogram and a careful load generator to avoid coordinated omission.",
+            15.625,
+            [
+              "semantic"
+            ]
+          ]
+        ]
+      },
+      "churn": {
+        "before": {
+          "pss_mib": 19.015625,
+          "rss_mib": 27.671875,
+          "swap_pss_mib": 0.0,
+          "database_fds": 1,
+          "threads": 1
+        },
+        "after_30_retired_threads": {
+          "pss_mib": 37.67578125,
+          "rss_mib": 46.45703125,
+          "swap_pss_mib": 0.0,
+          "database_fds": 31,
+          "threads": 1
+        },
+        "after_60_retired_threads": {
+          "pss_mib": 56.19140625,
+          "rss_mib": 64.97265625,
+          "swap_pss_mib": 0.0,
+          "database_fds": 61,
+          "threads": 1
+        },
+        "after_forced_gc": {
+          "pss_mib": 35.51953125,
+          "rss_mib": 44.30078125,
+          "swap_pss_mib": 0.0,
+          "database_fds": 61,
+          "threads": 1
+        },
+        "cyclic_gc_disabled_during_churn": true
+      }
+    },
+    {
+      "repeat": 2,
+      "variant": "baseline",
+      "startup": {
+        "idle": {
+          "pss_mib": 176.9423828125,
+          "rss_mib": 187.01171875,
+          "swap_pss_mib": 0.0,
+          "database_fds": 2,
+          "threads": 15,
+          "model_loaded": true
+        },
+        "after_semantic_ready_search": {
+          "pss_mib": 194.4140625,
+          "rss_mib": 204.51171875,
+          "swap_pss_mib": 0.0,
+          "database_fds": 2,
+          "threads": 29,
+          "model_loaded": true
+        },
+        "first_response_seconds": 0.08123650611378253,
+        "first_response_semantic_hits": 4,
+        "first_response_keyword_hits": 1,
+        "model_ready_seconds_after_first_request": 0.0812525141518563,
+        "search_signature": [
+          [
+            1,
+            "False sharing between cores on one cache line slows concurrent writes. Padding separates writers.",
+            39.344,
+            [
+              "expansion",
+              "keyword",
+              "semantic"
+            ]
+          ],
+          [
+            2,
+            "Memory bandwidth limits streaming throughput. The roofline model relates bandwidth and arithmetic intensity.",
+            16.129,
+            [
+              "semantic"
+            ]
+          ],
+          [
+            4,
+            "Profiling CPU stalls with hardware performance counters helps identify the workload bottleneck.",
+            15.873,
+            [
+              "semantic"
+            ]
+          ],
+          [
+            3,
+            "Tail latency requires a latency histogram and a careful load generator to avoid coordinated omission.",
+            15.625,
+            [
+              "semantic"
+            ]
+          ]
+        ]
+      },
+      "churn": {
+        "before": {
+          "pss_mib": 18.98046875,
+          "rss_mib": 27.59765625,
+          "swap_pss_mib": 0.0,
+          "database_fds": 1,
+          "threads": 1
+        },
+        "after_30_retired_threads": {
+          "pss_mib": 37.640625,
+          "rss_mib": 46.3828125,
+          "swap_pss_mib": 0.0,
+          "database_fds": 31,
+          "threads": 1
+        },
+        "after_60_retired_threads": {
+          "pss_mib": 56.15625,
+          "rss_mib": 64.8984375,
+          "swap_pss_mib": 0.0,
+          "database_fds": 61,
+          "threads": 1
+        },
+        "after_forced_gc": {
+          "pss_mib": 35.484375,
+          "rss_mib": 44.2265625,
+          "swap_pss_mib": 0.0,
+          "database_fds": 61,
+          "threads": 1
+        },
+        "cyclic_gc_disabled_during_churn": true
+      }
+    },
+    {
+      "repeat": 2,
+      "variant": "patched",
+      "startup": {
+        "idle": {
+          "pss_mib": 107.9208984375,
+          "rss_mib": 116.7265625,
+          "swap_pss_mib": 0.0,
+          "database_fds": 2,
+          "threads": 2,
+          "model_loaded": false
+        },
+        "after_semantic_ready_search": {
+          "pss_mib": 193.8408203125,
+          "rss_mib": 204.09375,
+          "swap_pss_mib": 0.0,
+          "database_fds": 2,
+          "threads": 29,
+          "model_loaded": true
+        },
+        "first_response_seconds": 0.00388016807846725,
+        "first_response_semantic_hits": 0,
+        "first_response_keyword_hits": 1,
+        "model_ready_seconds_after_first_request": 0.2354855660814792,
+        "search_signature": [
+          [
+            1,
+            "False sharing between cores on one cache line slows concurrent writes. Padding separates writers.",
+            39.344,
+            [
+              "expansion",
+              "keyword",
+              "semantic"
+            ]
+          ],
+          [
+            2,
+            "Memory bandwidth limits streaming throughput. The roofline model relates bandwidth and arithmetic intensity.",
+            16.129,
+            [
+              "semantic"
+            ]
+          ],
+          [
+            4,
+            "Profiling CPU stalls with hardware performance counters helps identify the workload bottleneck.",
+            15.873,
+            [
+              "semantic"
+            ]
+          ],
+          [
+            3,
+            "Tail latency requires a latency histogram and a careful load generator to avoid coordinated omission.",
+            15.625,
+            [
+              "semantic"
+            ]
+          ]
+        ]
+      },
+      "churn": {
+        "before": {
+          "pss_mib": 19.4248046875,
+          "rss_mib": 28.08984375,
+          "swap_pss_mib": 0.0,
+          "database_fds": 1,
+          "threads": 1
+        },
+        "after_30_retired_threads": {
+          "pss_mib": 19.8466796875,
+          "rss_mib": 28.63671875,
+          "swap_pss_mib": 0.0,
+          "database_fds": 2,
+          "threads": 1
+        },
+        "after_60_retired_threads": {
+          "pss_mib": 19.8466796875,
+          "rss_mib": 28.63671875,
+          "swap_pss_mib": 0.0,
+          "database_fds": 2,
+          "threads": 1
+        },
+        "after_forced_gc": {
+          "pss_mib": 19.8466796875,
+          "rss_mib": 28.63671875,
+          "swap_pss_mib": 0.0,
+          "database_fds": 2,
+          "threads": 1
+        },
+        "cyclic_gc_disabled_during_churn": true
+      }
+    }
+  ],
+  "fixture": {
+    "fixture_sources": 4,
+    "model": "model2vec:minishlab/potion-base-8M"
+  },
+  "identical_search_results": true,
+  "summary": {
+    "baseline": {
+      "median_idle_pss_mib": 176.9423828125,
+      "median_ready_search_pss_mib": 193.4482421875,
+      "median_churn_pss_growth_mib": 18.66015625
+    },
+    "patched": {
+      "median_idle_pss_mib": 107.927734375,
+      "median_ready_search_pss_mib": 193.8408203125,
+      "median_churn_pss_growth_mib": 0.421875
+    }
+  },
+  "source_sha256": {
+    "misc/mcp/src/cpu_perf/brain.py": "a3e4e57d963bf010e0e45520e4863e264fb4664b0549a8e82790f2dd6093521d",
+    "misc/mcp/src/cpu_perf/library/embed.py": "479c9a283af3c16680069adcc4cb68f6b6a6d09342552a9df7ecb442c59dce9d",
+    "misc/mcp/src/cpu_perf/library/service.py": "cd51511ffb6f3bb550a840e592e777d4998eb2427232d748d3b51b330b498a64",
+    "misc/mcp/src/cpu_perf/library/store.py": "fb8a4404bb4f84002f38df9e046efe2db132b9a0e2f5243e39b60f6163241622"
+  },
+  "path_metadata_redacted": true
+}

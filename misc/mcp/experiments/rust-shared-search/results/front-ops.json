@@ -1,0 +1,80 @@
+{
+ "workers": 4,
+ "checks": {
+  "every target indexed": true,
+  "each page fetched exactly once": true,
+  "no call failed during the crawl": true,
+  "a page crawled during the run is found afterwards": true,
+  "search is semantic and keyword": true,
+  "killed worker was started again": true,
+  "at most the calls in flight on the killed worker failed": true,
+  "SIGTERM stops the front end and its workers": true
+ },
+ "targets": 289,
+ "readme_links": 319,
+ "ask_during_crawl": false,
+ "crawl": {
+  "seconds": 483.1,
+  "statuses": {
+   "indexed": 289
+  },
+  "pages_fetched": 289,
+  "fetches": 289,
+  "pages_fetched_more_than_once": 0,
+  "calls_during": 33054,
+  "failed_calls_during": 0,
+  "first_failures": []
+ },
+ "health_after_crawl": {
+  "python_workers": 4,
+  "ready": 4,
+  "restarts": 0,
+  "server": "cpu-perf front",
+  "status": "ok"
+ },
+ "worker_kill": {
+  "health": {
+   "python_workers": 4,
+   "ready": 4,
+   "restarts": 1,
+   "server": "cpu-perf front",
+   "status": "ok"
+  },
+  "calls": 224,
+  "failed_calls": 0,
+  "failures": [],
+  "back_after_s": 1.1
+ },
+ "sigterm": {
+  "exit_code": 0,
+  "seconds": 0.24,
+  "workers_left": 0
+ },
+ "passed": true,
+ "with_ask_during_crawl": {
+  "4 workers": {
+   "seconds": 483.1,
+   "statuses": {
+    "indexed": 289
+   },
+   "pages_fetched": 289,
+   "fetches": 339,
+   "pages_fetched_more_than_once": 19,
+   "calls_during": 124332,
+   "failed_calls_during": 0,
+   "first_failures": []
+  },
+  "1 worker": {
+   "seconds": 482.8,
+   "statuses": {
+    "indexed": 289
+   },
+   "pages_fetched": 289,
+   "fetches": 308,
+   "pages_fetched_more_than_once": 19,
+   "calls_during": 110200,
+   "failed_calls_during": 0,
+   "first_failures": []
+  }
+ }
+}

@@ -12,6 +12,7 @@ import sqlite3
 import sys
 import threading
 import time
+import weakref
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -132,6 +133,17 @@ def _retry_locked(step, seconds: float = 30.0):
             time.sleep(0.02 + random.random() * 0.08)
 
 
+class _ThreadConnection:
+    """Close when a thread drops its local state, without waiting for SQLite's
+    reference cycles to be garbage-collected. The finalizer retains only the
+    connection, never this owner, and also makes explicit close idempotent.
+    """
+
+    def __init__(self, connection: sqlite3.Connection):
+        self.connection = connection
+        self.close = weakref.finalize(self, connection.close)
+
+
 class Store:
     def __init__(self, path: Path | str, *, readonly: bool = False):
         """readonly opens an existing file as immutable (for evaluation and
@@ -164,8 +176,9 @@ class Store:
     # ----- connections --------------------------------------------------------
 
     def _conn(self) -> sqlite3.Connection:
-        con = getattr(self._local, "con", None)
-        if con is None:
+        """Owned by the calling thread. Keep raw connections on that thread."""
+        owner = getattr(self._local, "owner", None)
+        if owner is None:
             if self.readonly:
                 uri = self.path.resolve().as_uri() + "?immutable=1"
                 con = sqlite3.connect(uri, uri=True, check_same_thread=False)
@@ -175,14 +188,15 @@ class Store:
                 con.execute("PRAGMA synchronous=NORMAL")
                 con.execute("PRAGMA foreign_keys=ON")
             con.row_factory = sqlite3.Row
-            self._local.con = con
-        return con
+            owner = self._local.owner = _ThreadConnection(con)
+        return owner.connection
 
     def close(self) -> None:
-        con = getattr(self._local, "con", None)
-        if con is not None:
-            con.close()
-            self._local.con = None
+        owner = getattr(self._local, "owner", None)
+        if owner is not None:
+            owner.close()
+            self._local.owner = None
+            self._local.vocab = False  # the temp vocabulary table belonged to that connection
 
     # ----- meta ----------------------------------------------------------------
 

@@ -75,6 +75,12 @@ class Model2VecEmbedder(Embedder):
 
 
 _cache: dict[str, Embedder | None] = {}
+_load_locks: dict[str, threading.Lock] = {}
+_locks_guard = threading.Lock()
+
+
+def embedding_enabled(name: str) -> bool:
+    return name.lower() not in ("none", "off", "0", "false")
 
 
 def get_embedder(name: str | None = None) -> Embedder | None:
@@ -83,22 +89,24 @@ def get_embedder(name: str | None = None) -> Embedder | None:
     `name`/CPU_PERF_EMBED_MODEL: a model2vec model id (default
     minishlab/potion-base-8M), "hashing" for the test embedder, or "none"."""
     name = name or os.environ.get("CPU_PERF_EMBED_MODEL") or DEFAULT_MODEL
-    if name in _cache:
+    with _locks_guard:
+        lock = _load_locks.setdefault(name, threading.Lock())
+    with lock:
+        if name not in _cache:
+            _cache[name] = _load(name)
         return _cache[name]
-    emb: Embedder | None
-    if name.lower() in ("none", "off", "0", "false"):
-        emb = None
-    elif name.lower().startswith("hashing"):
-        emb = HashingEmbedder()
-    else:
-        try:
-            m = Model2VecEmbedder(name)
-            m.load()
-            emb = m
-        except Exception as exc:  # no network, no model, no package: keyword-only
-            if sys.is_finalizing():
-                return None  # the client closed the server while the model was loading
+
+
+def _load(name: str) -> Embedder | None:
+    if not embedding_enabled(name):
+        return None
+    if name.lower().startswith("hashing"):
+        return HashingEmbedder()
+    try:
+        model = Model2VecEmbedder(name)
+        model.load()
+        return model
+    except Exception as exc:  # no network, no model, no package: keyword-only
+        if not sys.is_finalizing():
             log.warning("semantic search unavailable (%s: %s); using keyword search only", type(exc).__name__, exc)
-            emb = None
-    _cache[name] = emb
-    return emb
+        return None

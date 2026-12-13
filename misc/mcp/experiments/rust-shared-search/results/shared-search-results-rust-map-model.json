@@ -1,0 +1,496 @@
+{
+ "host": {
+  "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+  "machine": "arm64",
+  "python": "3.13.15",
+  "cpus": 12,
+  "cpu": "Apple M6",
+  "ram_bytes": 17179869184,
+  "performance_cores": 2,
+  "efficiency_cores": 4,
+  "memory_metric": "phys_footprint (macOS has no PSS)"
+ },
+ "settings": {
+  "clients": [
+   1,
+   5,
+   20
+  ],
+  "runs": 2,
+  "duration": 8.0,
+  "warmup": 2.0,
+  "settle": 3.0,
+  "rust_workers": 8,
+  "rust_flags": "--map-model"
+ },
+ "fixture": {
+  "files": 124,
+  "replicas": 1,
+  "passages": 1764,
+  "library_bytes": 10043392,
+  "listed_sources_registered": 287,
+  "embedder": "model2vec:minishlab/potion-base-8M",
+  "built_from_commit": "d6cef7699d31a3e85b6ae011099a57d03ead745c"
+ },
+ "summary": {
+  "rust": {
+   "runs": 2,
+   "startup_s": 0.039,
+   "cold_first_search_ms": 32.875,
+   "semantic_ready_after_ms": 35.735,
+   "cold_first_search_semantic": true,
+   "idle_footprint_mib": 3.885,
+   "idle_rss_mib": 8.1,
+   "warm_footprint_mib": 47.905,
+   "warm_rss_mib": 53.885,
+   "after_load_footprint_mib": 83.53,
+   "after_load_rss_mib": 89.56,
+   "lifetime_peak_footprint_mib": 83.53,
+   "load": {
+    "varied/1": {
+     "throughput_rps": 543.05,
+     "p50_ms": 1.852,
+     "p95_ms": 2.353,
+     "p99_ms": 2.625,
+     "max_ms": 2.925,
+     "errors": 0,
+     "requests": 8690,
+     "server_peak_footprint_mib": 54.955,
+     "server_peak_rss_mib": 61.0,
+     "server_cpu_cores": 0.98,
+     "server_cpu_ms_per_request": 1.798,
+     "loadgen_peak_footprint_mib": 3.67,
+     "mean_answer_bytes": 12548.0
+    },
+    "varied/5": {
+     "throughput_rps": 1897.2,
+     "p50_ms": 2.652,
+     "p95_ms": 3.451,
+     "p99_ms": 3.809,
+     "max_ms": 4.716,
+     "errors": 0,
+     "requests": 30358,
+     "server_peak_footprint_mib": 70.905,
+     "server_peak_rss_mib": 76.955,
+     "server_cpu_cores": 4.77,
+     "server_cpu_ms_per_request": 2.515,
+     "loadgen_peak_footprint_mib": 4.75,
+     "mean_answer_bytes": 12576.0
+    },
+    "varied/20": {
+     "throughput_rps": 1693.45,
+     "p50_ms": 11.816,
+     "p95_ms": 14.165,
+     "p99_ms": 15.306,
+     "max_ms": 20.424,
+     "errors": 0,
+     "requests": 27099,
+     "server_peak_footprint_mib": 82.84,
+     "server_peak_rss_mib": 88.885,
+     "server_cpu_cores": 6.86,
+     "server_cpu_ms_per_request": 4.051,
+     "loadgen_peak_footprint_mib": 5.85,
+     "mean_answer_bytes": 12589.5
+    },
+    "repeated/1": {
+     "throughput_rps": 19772.45,
+     "p50_ms": 0.05,
+     "p95_ms": 0.062,
+     "p99_ms": 0.07,
+     "max_ms": 0.185,
+     "errors": 0,
+     "requests": 316399,
+     "server_peak_footprint_mib": 82.84,
+     "server_peak_rss_mib": 88.885,
+     "server_cpu_cores": 0.82,
+     "server_cpu_ms_per_request": 0.041,
+     "loadgen_peak_footprint_mib": 4.12,
+     "mean_answer_bytes": 12859.0
+    },
+    "repeated/5": {
+     "throughput_rps": 50407.35,
+     "p50_ms": 0.096,
+     "p95_ms": 0.141,
+     "p99_ms": 0.163,
+     "max_ms": 0.264,
+     "errors": 0,
+     "requests": 806620,
+     "server_peak_footprint_mib": 82.895,
+     "server_peak_rss_mib": 88.93,
+     "server_cpu_cores": 2.435,
+     "server_cpu_ms_per_request": 0.048,
+     "loadgen_peak_footprint_mib": 9.64,
+     "mean_answer_bytes": 12859.0
+    },
+    "repeated/20": {
+     "throughput_rps": 95666.3,
+     "p50_ms": 0.193,
+     "p95_ms": 0.337,
+     "p99_ms": 0.51,
+     "max_ms": 4.513,
+     "errors": 0,
+     "requests": 1530854,
+     "server_peak_footprint_mib": 83.53,
+     "server_peak_rss_mib": 89.56,
+     "server_cpu_cores": 6.89,
+     "server_cpu_ms_per_request": 0.072,
+     "loadgen_peak_footprint_mib": 20.095,
+     "mean_answer_bytes": 12859.0
+    }
+   }
+  }
+ },
+ "mcp_answer_parity": {},
+ "runs": [
+  {
+   "server": "rust",
+   "startup_s": 0.009,
+   "idle": {
+    "footprint_mib": 3.91,
+    "rss_mib": 8.12,
+    "peak_footprint_mib": 3.91
+   },
+   "cold_first_search_ms": 32.57,
+   "cold_first_search_semantic": true,
+   "semantic_ready_after_ms": 35.39,
+   "warm": {
+    "footprint_mib": 47.81,
+    "rss_mib": 53.8,
+    "peak_footprint_mib": 47.81
+   },
+   "load": [
+    {
+     "clients": 1,
+     "errors": 0,
+     "first_error": null,
+     "latency_ms": {
+      "max": 2.903875,
+      "mean": 1.8165951099000908,
+      "p50": 1.827291,
+      "p90": 2.181583,
+      "p95": 2.319167,
+      "p99": 2.581958
+     },
+     "mean_answer_bytes": 12548,
+     "requests": 4404,
+     "seconds": 8.001,
+     "throughput_rps": 550.4,
+     "workload": "varied",
+     "server_peak_footprint_mib": 54.97,
+     "server_peak_rss_mib": 61.02,
+     "server_cpu_s": 9.769,
+     "server_cpu_cores": 0.98,
+     "server_cpu_ms_per_request": 1.7739,
+     "loadgen_peak_footprint_mib": 3.7,
+     "loadgen_peak_rss_mib": 5.34
+    },
+    {
+     "clients": 5,
+     "errors": 0,
+     "first_error": null,
+     "latency_ms": {
+      "max": 4.4525,
+      "mean": 2.6303328029067474,
+      "p50": 2.648333,
+      "p90": 3.266459,
+      "p95": 3.45175,
+      "p99": 3.812167
+     },
+     "mean_answer_bytes": 12575,
+     "requests": 15206,
+     "seconds": 8.001,
+     "throughput_rps": 1900.6,
+     "workload": "varied",
+     "server_peak_footprint_mib": 70.64,
+     "server_peak_rss_mib": 76.69,
+     "server_cpu_s": 47.665,
+     "server_cpu_cores": 4.76,
+     "server_cpu_ms_per_request": 2.5064,
+     "loadgen_peak_footprint_mib": 4.84,
+     "loadgen_peak_rss_mib": 6.47
+    },
+    {
+     "clients": 20,
+     "errors": 0,
+     "first_error": null,
+     "latency_ms": {
+      "max": 20.42425,
+      "mean": 11.811909204355851,
+      "p50": 11.814667,
+      "p90": 13.6585,
+      "p95": 14.183708,
+      "p99": 15.393584
+     },
+     "mean_answer_bytes": 12590,
+     "requests": 13545,
+     "seconds": 8.002,
+     "throughput_rps": 1692.7,
+     "workload": "varied",
+     "server_peak_footprint_mib": 82.84,
+     "server_peak_rss_mib": 88.88,
+     "server_cpu_s": 68.583,
+     "server_cpu_cores": 6.85,
+     "server_cpu_ms_per_request": 4.0462,
+     "loadgen_peak_footprint_mib": 5.89,
+     "loadgen_peak_rss_mib": 7.53
+    },
+    {
+     "clients": 1,
+     "errors": 0,
+     "first_error": null,
+     "latency_ms": {
+      "max": 0.150459,
+      "mean": 0.050580523852339646,
+      "p50": 0.049667,
+      "p90": 0.056875,
+      "p95": 0.061708,
+      "p99": 0.070042
+     },
+     "mean_answer_bytes": 12859,
+     "requests": 157930,
+     "seconds": 8.001,
+     "throughput_rps": 19738.8,
+     "workload": "repeated",
+     "server_peak_footprint_mib": 82.84,
+     "server_peak_rss_mib": 88.88,
+     "server_cpu_s": 8.201,
+     "server_cpu_cores": 0.82,
+     "server_cpu_ms_per_request": 0.0415,
+     "loadgen_peak_footprint_mib": 4.11,
+     "loadgen_peak_rss_mib": 5.75
+    },
+    {
+     "clients": 5,
+     "errors": 0,
+     "first_error": null,
+     "latency_ms": {
+      "max": 0.257541,
+      "mean": 0.0991391624895479,
+      "p50": 0.096,
+      "p90": 0.129458,
+      "p95": 0.140833,
+      "p99": 0.163042
+     },
+     "mean_answer_bytes": 12859,
+     "requests": 403029,
+     "seconds": 8.001,
+     "throughput_rps": 50372.2,
+     "workload": "repeated",
+     "server_peak_footprint_mib": 82.88,
+     "server_peak_rss_mib": 88.91,
+     "server_cpu_s": 24.362,
+     "server_cpu_cores": 2.43,
+     "server_cpu_ms_per_request": 0.0483,
+     "loadgen_peak_footprint_mib": 9.59,
+     "loadgen_peak_rss_mib": 11.22
+    },
+    {
+     "clients": 20,
+     "errors": 0,
+     "first_error": null,
+     "latency_ms": {
+      "max": 4.512792,
+      "mean": 0.2078995556539976,
+      "p50": 0.192041,
+      "p90": 0.288333,
+      "p95": 0.33475,
+      "p99": 0.506
+     },
+     "mean_answer_bytes": 12859,
+     "requests": 768642,
+     "seconds": 8.001,
+     "throughput_rps": 96068.1,
+     "workload": "repeated",
+     "server_peak_footprint_mib": 83.5,
+     "server_peak_rss_mib": 89.53,
+     "server_cpu_s": 69.113,
+     "server_cpu_cores": 6.91,
+     "server_cpu_ms_per_request": 0.0719,
+     "loadgen_peak_footprint_mib": 23.63,
+     "loadgen_peak_rss_mib": 25.23
+    }
+   ],
+   "after_load": {
+    "footprint_mib": 83.5,
+    "rss_mib": 89.53,
+    "peak_footprint_mib": 83.5
+   },
+   "run": 1
+  },
+  {
+   "server": "rust",
+   "startup_s": 0.069,
+   "idle": {
+    "footprint_mib": 3.86,
+    "rss_mib": 8.08,
+    "peak_footprint_mib": 3.86
+   },
+   "cold_first_search_ms": 33.18,
+   "cold_first_search_semantic": true,
+   "semantic_ready_after_ms": 36.08,
+   "warm": {
+    "footprint_mib": 48.0,
+    "rss_mib": 53.97,
+    "peak_footprint_mib": 48.0
+   },
+   "load": [
+    {
+     "clients": 1,
+     "errors": 0,
+     "first_error": null,
+     "latency_ms": {
+      "max": 2.924875,
+      "mean": 1.866672526364909,
+      "p50": 1.8765,
+      "p90": 2.242417,
+      "p95": 2.387084,
+      "p99": 2.667417
+     },
+     "mean_answer_bytes": 12548,
+     "requests": 4286,
+     "seconds": 8.001,
+     "throughput_rps": 535.7,
+     "workload": "varied",
+     "server_peak_footprint_mib": 54.94,
+     "server_peak_rss_mib": 60.98,
+     "server_cpu_s": 9.772,
+     "server_cpu_cores": 0.98,
+     "server_cpu_ms_per_request": 1.8231,
+     "loadgen_peak_footprint_mib": 3.64,
+     "loadgen_peak_rss_mib": 5.28
+    },
+    {
+     "clients": 5,
+     "errors": 0,
+     "first_error": null,
+     "latency_ms": {
+      "max": 4.716291,
+      "mean": 2.639830465351109,
+      "p50": 2.655583,
+      "p90": 3.252209,
+      "p95": 3.4495,
+      "p99": 3.804875
+     },
+     "mean_answer_bytes": 12577,
+     "requests": 15152,
+     "seconds": 8.001,
+     "throughput_rps": 1893.8,
+     "workload": "varied",
+     "server_peak_footprint_mib": 71.17,
+     "server_peak_rss_mib": 77.22,
+     "server_cpu_s": 47.829,
+     "server_cpu_cores": 4.78,
+     "server_cpu_ms_per_request": 2.5244,
+     "loadgen_peak_footprint_mib": 4.66,
+     "loadgen_peak_rss_mib": 6.28
+    },
+    {
+     "clients": 20,
+     "errors": 0,
+     "first_error": null,
+     "latency_ms": {
+      "max": 17.091792,
+      "mean": 11.804463040652205,
+      "p50": 11.816791,
+      "p90": 13.604666,
+      "p95": 14.145542,
+      "p99": 15.219334
+     },
+     "mean_answer_bytes": 12589,
+     "requests": 13554,
+     "seconds": 8.0,
+     "throughput_rps": 1694.2,
+     "workload": "varied",
+     "server_peak_footprint_mib": 82.84,
+     "server_peak_rss_mib": 88.89,
+     "server_cpu_s": 68.811,
+     "server_cpu_cores": 6.87,
+     "server_cpu_ms_per_request": 4.0563,
+     "loadgen_peak_footprint_mib": 5.81,
+     "loadgen_peak_rss_mib": 7.45
+    },
+    {
+     "clients": 1,
+     "errors": 0,
+     "first_error": null,
+     "latency_ms": {
+      "max": 0.185209,
+      "mean": 0.05041011746776972,
+      "p50": 0.049458,
+      "p90": 0.056875,
+      "p95": 0.061666,
+      "p99": 0.07075
+     },
+     "mean_answer_bytes": 12859,
+     "requests": 158469,
+     "seconds": 8.001,
+     "throughput_rps": 19806.1,
+     "workload": "repeated",
+     "server_peak_footprint_mib": 82.84,
+     "server_peak_rss_mib": 88.89,
+     "server_cpu_s": 8.164,
+     "server_cpu_cores": 0.82,
+     "server_cpu_ms_per_request": 0.0412,
+     "loadgen_peak_footprint_mib": 4.13,
+     "loadgen_peak_rss_mib": 5.77
+    },
+    {
+     "clients": 5,
+     "errors": 0,
+     "first_error": null,
+     "latency_ms": {
+      "max": 0.263625,
+      "mean": 0.0989977075554212,
+      "p50": 0.095791,
+      "p90": 0.129292,
+      "p95": 0.140541,
+      "p99": 0.162917
+     },
+     "mean_answer_bytes": 12859,
+     "requests": 403591,
+     "seconds": 8.001,
+     "throughput_rps": 50442.5,
+     "workload": "repeated",
+     "server_peak_footprint_mib": 82.91,
+     "server_peak_rss_mib": 88.95,
+     "server_cpu_s": 24.388,
+     "server_cpu_cores": 2.44,
+     "server_cpu_ms_per_request": 0.0483,
+     "loadgen_peak_footprint_mib": 9.69,
+     "loadgen_peak_rss_mib": 11.31
+    },
+    {
+     "clients": 20,
+     "errors": 0,
+     "first_error": null,
+     "latency_ms": {
+      "max": 3.989834,
+      "mean": 0.2096699496531149,
+      "p50": 0.193458,
+      "p90": 0.29075,
+      "p95": 0.338958,
+      "p99": 0.51375
+     },
+     "mean_answer_bytes": 12859,
+     "requests": 762212,
+     "seconds": 8.001,
+     "throughput_rps": 95264.5,
+     "workload": "repeated",
+     "server_peak_footprint_mib": 83.56,
+     "server_peak_rss_mib": 89.59,
+     "server_cpu_s": 68.768,
+     "server_cpu_cores": 6.87,
+     "server_cpu_ms_per_request": 0.0721,
+     "loadgen_peak_footprint_mib": 16.56,
+     "loadgen_peak_rss_mib": 18.17
+    }
+   ],
+   "after_load": {
+    "footprint_mib": 83.56,
+    "rss_mib": 89.59,
+    "peak_footprint_mib": 83.56
+   },
+   "run": 2
+  }
+ ]
+}

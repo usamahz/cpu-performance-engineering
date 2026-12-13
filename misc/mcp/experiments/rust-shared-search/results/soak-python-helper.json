@@ -1,0 +1,295 @@
+{
+ "host": {
+  "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+  "machine": "arm64",
+  "python": "3.13.15",
+  "cpus": 12,
+  "cpu": "Apple M6",
+  "ram_bytes": 17179869184,
+  "performance_cores": 2,
+  "efficiency_cores": 4,
+  "memory_metric": "phys_footprint (macOS has no PSS)"
+ },
+ "minutes": 12.0,
+ "clients": 5,
+ "python_env": "CPU_PERF_SEARCH_DAEMON=/private/tmp/claude-501/-Users-oly-orca-workspaces-cpu-performance-engineering-leaffish/1ff3868c-ca27-427d-9260-cfa732ac0c4f/scratchpad/target/release/cpu-perf-search-poc,CPU_PERF_SEARCH_DAEMON_EMBED=1",
+ "load": {
+  "clients": 5,
+  "errors": 0,
+  "first_error": null,
+  "latency_ms": {
+   "max": 83.162,
+   "mean": 5.29283315151983,
+   "p50": 5.05,
+   "p90": 6.985042,
+   "p95": 7.760542,
+   "p99": 10.088833
+  },
+  "mean_answer_bytes": 11860,
+  "requests": 680109,
+  "seconds": 720.001,
+  "throughput_rps": 944.6,
+  "workload": "varied"
+ },
+ "memory": [
+  {
+   "t_s": 0,
+   "footprint_mib": 120.92,
+   "rss_mib": 143.08,
+   "cpu_s": 0.6,
+   "processes": 2
+  },
+  {
+   "t_s": 20,
+   "footprint_mib": 226.05,
+   "rss_mib": 221.22,
+   "cpu_s": 60.0,
+   "processes": 2
+  },
+  {
+   "t_s": 40,
+   "footprint_mib": 228.53,
+   "rss_mib": 140.11,
+   "cpu_s": 124.7,
+   "processes": 2
+  },
+  {
+   "t_s": 60,
+   "footprint_mib": 229.47,
+   "rss_mib": 192.25,
+   "cpu_s": 197.1,
+   "processes": 2
+  },
+  {
+   "t_s": 80,
+   "footprint_mib": 229.92,
+   "rss_mib": 192.88,
+   "cpu_s": 269.5,
+   "processes": 2
+  },
+  {
+   "t_s": 100,
+   "footprint_mib": 230.17,
+   "rss_mib": 193.17,
+   "cpu_s": 342.5,
+   "processes": 2
+  },
+  {
+   "t_s": 120,
+   "footprint_mib": 230.63,
+   "rss_mib": 193.62,
+   "cpu_s": 415.5,
+   "processes": 2
+  },
+  {
+   "t_s": 140,
+   "footprint_mib": 230.77,
+   "rss_mib": 193.77,
+   "cpu_s": 488.8,
+   "processes": 2
+  },
+  {
+   "t_s": 160,
+   "footprint_mib": 230.84,
+   "rss_mib": 193.86,
+   "cpu_s": 562.0,
+   "processes": 2
+  },
+  {
+   "t_s": 180,
+   "footprint_mib": 230.94,
+   "rss_mib": 193.97,
+   "cpu_s": 635.1,
+   "processes": 2
+  },
+  {
+   "t_s": 200,
+   "footprint_mib": 231.03,
+   "rss_mib": 194.19,
+   "cpu_s": 708.1,
+   "processes": 2
+  },
+  {
+   "t_s": 221,
+   "footprint_mib": 231.27,
+   "rss_mib": 194.42,
+   "cpu_s": 781.3,
+   "processes": 2
+  },
+  {
+   "t_s": 241,
+   "footprint_mib": 231.5,
+   "rss_mib": 194.66,
+   "cpu_s": 854.5,
+   "processes": 2
+  },
+  {
+   "t_s": 261,
+   "footprint_mib": 231.81,
+   "rss_mib": 194.97,
+   "cpu_s": 927.7,
+   "processes": 2
+  },
+  {
+   "t_s": 281,
+   "footprint_mib": 231.84,
+   "rss_mib": 195.0,
+   "cpu_s": 1001.0,
+   "processes": 2
+  },
+  {
+   "t_s": 301,
+   "footprint_mib": 231.84,
+   "rss_mib": 197.5,
+   "cpu_s": 1074.3,
+   "processes": 2
+  },
+  {
+   "t_s": 321,
+   "footprint_mib": 231.99,
+   "rss_mib": 197.64,
+   "cpu_s": 1147.0,
+   "processes": 2
+  },
+  {
+   "t_s": 341,
+   "footprint_mib": 232.09,
+   "rss_mib": 197.75,
+   "cpu_s": 1219.9,
+   "processes": 2
+  },
+  {
+   "t_s": 361,
+   "footprint_mib": 232.11,
+   "rss_mib": 197.83,
+   "cpu_s": 1292.2,
+   "processes": 2
+  },
+  {
+   "t_s": 381,
+   "footprint_mib": 232.11,
+   "rss_mib": 197.83,
+   "cpu_s": 1363.7,
+   "processes": 2
+  },
+  {
+   "t_s": 401,
+   "footprint_mib": 232.13,
+   "rss_mib": 197.84,
+   "cpu_s": 1436.1,
+   "processes": 2
+  },
+  {
+   "t_s": 421,
+   "footprint_mib": 232.5,
+   "rss_mib": 198.22,
+   "cpu_s": 1507.5,
+   "processes": 2
+  },
+  {
+   "t_s": 441,
+   "footprint_mib": 232.63,
+   "rss_mib": 198.34,
+   "cpu_s": 1577.8,
+   "processes": 2
+  },
+  {
+   "t_s": 461,
+   "footprint_mib": 232.69,
+   "rss_mib": 198.41,
+   "cpu_s": 1650.1,
+   "processes": 2
+  },
+  {
+   "t_s": 481,
+   "footprint_mib": 232.69,
+   "rss_mib": 198.41,
+   "cpu_s": 1721.9,
+   "processes": 2
+  },
+  {
+   "t_s": 501,
+   "footprint_mib": 232.7,
+   "rss_mib": 198.42,
+   "cpu_s": 1793.5,
+   "processes": 2
+  },
+  {
+   "t_s": 521,
+   "footprint_mib": 232.75,
+   "rss_mib": 198.47,
+   "cpu_s": 1866.1,
+   "processes": 2
+  },
+  {
+   "t_s": 541,
+   "footprint_mib": 232.81,
+   "rss_mib": 198.55,
+   "cpu_s": 1939.5,
+   "processes": 2
+  },
+  {
+   "t_s": 561,
+   "footprint_mib": 232.81,
+   "rss_mib": 198.55,
+   "cpu_s": 2011.3,
+   "processes": 2
+  },
+  {
+   "t_s": 581,
+   "footprint_mib": 232.86,
+   "rss_mib": 198.59,
+   "cpu_s": 2084.0,
+   "processes": 2
+  },
+  {
+   "t_s": 601,
+   "footprint_mib": 232.88,
+   "rss_mib": 198.61,
+   "cpu_s": 2157.1,
+   "processes": 2
+  },
+  {
+   "t_s": 621,
+   "footprint_mib": 233.09,
+   "rss_mib": 198.83,
+   "cpu_s": 2229.8,
+   "processes": 2
+  },
+  {
+   "t_s": 641,
+   "footprint_mib": 233.09,
+   "rss_mib": 198.83,
+   "cpu_s": 2302.5,
+   "processes": 2
+  },
+  {
+   "t_s": 661,
+   "footprint_mib": 233.13,
+   "rss_mib": 198.86,
+   "cpu_s": 2375.7,
+   "processes": 2
+  },
+  {
+   "t_s": 681,
+   "footprint_mib": 233.14,
+   "rss_mib": 198.88,
+   "cpu_s": 2448.8,
+   "processes": 2
+  },
+  {
+   "t_s": 701,
+   "footprint_mib": 233.17,
+   "rss_mib": 198.91,
+   "cpu_s": 2521.9,
+   "processes": 2
+  },
+  {
+   "t_s": 722,
+   "footprint_mib": 233.3,
+   "rss_mib": 199.03,
+   "cpu_s": 2595.1,
+   "processes": 2
+  }
+ ]
+}
