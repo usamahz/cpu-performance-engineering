@@ -22,17 +22,33 @@ jobs:
         run: python3 -m py_compile misc/scripts/check_links.py misc/scripts/check_format.py misc/benchmarks/common/refresh_readme.py
 
   benchmarks-compile:
-    name: Benchmarks compile (Linux x86-64)
-    runs-on: ubuntu-latest
+    name: Benchmarks compile (Linux ${{ matrix.arch }}, ${{ matrix.cc }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, arch: x86-64, cc: gcc }
+          - { os: ubuntu-latest, arch: x86-64, cc: clang }
+          - { os: ubuntu-24.04-arm, arch: arm64, cc: gcc }
+          - { os: ubuntu-24.04-arm, arch: arm64, cc: clang }
     steps:
       - uses: actions/checkout@v4
       - name: Compile every benchmark
-        run: misc/benchmarks/compile_all.sh
+        run: |
+          ${{ matrix.cc }} --version
+          CC=${{ matrix.cc }} misc/benchmarks/compile_all.sh
 
   benchmarks-smoke:
-    name: Benchmarks smoke run (macOS arm64)
-    runs-on: macos-latest
+    name: Benchmarks smoke run (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, name: macOS arm64, cc: cc }
+          - { os: ubuntu-24.04-arm, name: "Linux arm64, gcc", cc: gcc }
     steps:
       - uses: actions/checkout@v4
       - name: Build and run every benchmark with QUICK=1
-        run: QUICK=1 misc/benchmarks/run_all.sh
+        run: QUICK=1 CC=${{ matrix.cc }} misc/benchmarks/run_all.sh

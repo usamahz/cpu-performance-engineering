@@ -210,10 +210,12 @@ __attribute__((noinline)) static float fadd_indep16(uint64_t adds) {
     float x0 = 0, x1 = 0, x2 = 0, x3 = 0, x4 = 0, x5 = 0, x6 = 0, x7 = 0;
     float x8 = 0, x9 = 0, x10 = 0, x11 = 0, x12 = 0, x13 = 0, x14 = 0, x15 = 0;
     const float one = 1.0f;
-#if defined(__x86_64__)
+#if defined(__x86_64__) || (defined(__GNUC__) && !defined(__clang__))
     /* gcc counts each "+" operand twice against its limit of 30 asm operands,
-     * so the sixteen chains are split over two statements of eight. The CPU
-     * still overlaps them: asm volatile only pins the compiler's order. */
+     * so sixteen chains and the constant are 33. They are split over two
+     * statements of eight on gcc for any target, and on x86-64 for any
+     * compiler. The CPU still overlaps them: asm volatile only pins the
+     * compiler's order. */
     for (uint64_t i = 0; i < adds; i += 16) {
         __asm__ volatile(
             FADD1(S(0), S(8)) FADD1(S(1), S(8)) FADD1(S(2), S(8)) FADD1(S(3), S(8))
