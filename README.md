@@ -641,6 +641,7 @@ The measurement articles below state no compiler, flags or run count, so each is
 - [AWS Graviton Getting Started](https://github.com/aws/aws-graviton-getting-started) - Where AWS states which Neoverse core, ISA revision, mesh, caches and compiler flag each Graviton generation carries.
 - [Arm Neoverse V2 Core Software Optimization Guide](https://support.arm.com/documentation/109898/latest/) - Sets the pipeline widths and instruction timings of the core Graviton 4, Grace and Axion share.
 - [NVIDIA Grace Performance Tuning Guide](https://docs.nvidia.com/dccpu/grace-perf-tuning-guide/index.html) - States the coherency fabric, LPDDR5X fit and MPAM cache and memory partitioning on Grace.
+- [NVIDIA Grace CPU Benchmarking Guide](https://nvidia.github.io/grace-cpu-benchmarking-guide/) - Sets the order of a Grace run: clock checked with an FMA kernel, then bandwidth by memory fit, then suites.
 - [Arm Neoverse N2 Core Software Optimization Guide](https://support.arm.com/documentation/109914/latest/) - States the timings and fusion rules of the narrower N line core in Cobalt 100 and Yitian.
 - [Ampere Altra Rev A1 64-Bit Multi-Core Processor Datasheet](https://amperecomputing.com/assets/Altra_Rev_A1_DS_v1_50_20240130_3375c3dec5_1c5d4604fa.pdf) - Where Ampere states the N1 part: private L2 per core, shared system cache, mesh and DDR4 fit.
 
@@ -699,7 +700,7 @@ Everything below is real but unproven: no item yet has all three of a written sp
 
 - [6th Gen AMD EPYC Server CPUs](https://newsroom.amd.com/news/aai-2026-6th-gen-epyc/) - The Zen 6 server family, so far a press release with no shipped part, pending shipment and a public run against Zen 5.
 - [Intel Xeon 6+ Processors](https://www.intel.com/content/www/us/en/products/details/processors/xeon/6-plus-series.html) - The E-core-only sockets after Sierra Forest, shipped with vendor multiples footnoted off the page, pending a public run.
-- [NVIDIA Vera CPU](https://www.nvidia.com/en-us/data-center/vera-cpu/) - Custom Arm cores with statically partitioned SMT and no architecture document, pending a specification and a public run.
+- [NVIDIA Vera Performance Tuning Guide](https://docs.nvidia.com/dccpu/vera-perf-tuning-guide/index.html) - States the Olympus core widths, SMT topology, PMU events and compiler target, pending a public run on the part.
 - [Arm Neoverse V3 Core Software Optimization Guide](https://support.arm.com/documentation/109678/latest/) - Vendor timing tables for the core shipped in Graviton 5 and previewed in Cobalt 200, pending a public run on the core.
 
 ### Memory and interconnect
