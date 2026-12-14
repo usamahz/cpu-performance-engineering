@@ -628,9 +628,23 @@ static rate_t measure(int kind, int mode, int T, int reps, double warm_ns, const
 static int default_threads(void) {
     int t = 0;
 #if defined(__APPLE__)
-    int v = 0;
-    size_t len = sizeof v;
-    if (sysctlbyname("hw.perflevel0.physicalcpu", &v, &len, NULL, 0) == 0 && v > 0) t = v;
+    /* Every core above the efficiency tier: hw.perflevel0 alone on a part
+     * with two tiers, and the two faster tiers on a part with three. */
+    int levels = 0;
+    size_t len = sizeof levels;
+    if (sysctlbyname("hw.nperflevels", &levels, &len, NULL, 0) != 0 || levels < 1) levels = 1;
+    for (int i = 0; i < levels; i++) {
+        char key[48], name[32] = {0};
+        int v = 0;
+        size_t nlen = sizeof name - 1;
+        snprintf(key, sizeof key, "hw.perflevel%d.name", i);
+        if (i > 0 && (sysctlbyname(key, name, &nlen, NULL, 0) != 0 ||
+                      strncmp(name, "Efficiency", 10) == 0))
+            continue;
+        snprintf(key, sizeof key, "hw.perflevel%d.physicalcpu", i);
+        len = sizeof v;
+        if (sysctlbyname(key, &v, &len, NULL, 0) == 0 && v > 0) t += v;
+    }
 #endif
     if (t <= 0) {
         long n = sysconf(_SC_NPROCESSORS_ONLN);

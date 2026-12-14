@@ -163,17 +163,29 @@ static int cpu_id(void) {
 
 /* How many cpu ids at the bottom of the numbering are efficiency cores,
  * or -1 if unknown. Apple numbers the efficiency cluster first; the
- * README shows the evidence for that on this part. */
+ * README shows the evidence for that on this part. The efficiency tier is
+ * the perflevel named so: level 1 of two on most parts, level 2 of three
+ * on parts with a tier between performance and efficiency. */
+static int g_elevel = -1;
 static int efficiency_cpu_count(void) {
 #if defined(__APPLE__)
-    char name[32] = {0};
-    size_t len = sizeof name - 1;
-    int n = 0;
-    size_t nlen = sizeof n;
-    if (sysctlbyname("hw.perflevel1.name", name, &len, NULL, 0) == 0 &&
-        strncmp(name, "Efficiency", 10) == 0 &&
-        sysctlbyname("hw.perflevel1.logicalcpu", &n, &nlen, NULL, 0) == 0 && n > 0)
-        return n;
+    int levels = 0;
+    size_t llen = sizeof levels;
+    if (sysctlbyname("hw.nperflevels", &levels, &llen, NULL, 0) != 0) levels = 2;
+    for (int i = 1; i < levels; i++) {
+        char key[48], name[32] = {0};
+        size_t len = sizeof name - 1;
+        int n = 0;
+        size_t nlen = sizeof n;
+        snprintf(key, sizeof key, "hw.perflevel%d.name", i);
+        if (sysctlbyname(key, name, &len, NULL, 0) != 0 || strncmp(name, "Efficiency", 10) != 0)
+            continue;
+        snprintf(key, sizeof key, "hw.perflevel%d.logicalcpu", i);
+        if (sysctlbyname(key, &n, &nlen, NULL, 0) == 0 && n > 0) {
+            g_elevel = i;
+            return n;
+        }
+    }
 #endif
     return -1;
 }
@@ -564,7 +576,7 @@ int main(void) {
     printf("reps: %d (plus 1 warmup per kernel, discarded, after a %" PRIu64 " ms settling spin)\n",
            c.reps, (uint64_t)(c.warm_ns / 1000000ull));
     if (c.ecount > 0)
-        printf("efficiency core cpu ids: 0-%d (hw.perflevel1.logicalcpu)\n", c.ecount - 1);
+        printf("efficiency core cpu ids: 0-%d (hw.perflevel%d.logicalcpu)\n", c.ecount - 1, g_elevel);
     else
         printf("efficiency core cpu ids: unknown on this platform\n");
     printf("stream reference sum: %" PRIu64 "\n", ref);
