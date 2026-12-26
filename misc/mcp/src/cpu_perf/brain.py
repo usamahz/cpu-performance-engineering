@@ -158,9 +158,13 @@ class Brain:
     RESULT_CACHE = 256
 
     def _cached(self, key: tuple, compute):
+        generation = 0
+        semantic_ready = False
         if self.lib is not None:
             self.lib.touch()
-        k = (key, self.lib.store.generation() if self.lib is not None else 0)
+            generation = self.lib.store.generation()
+            semantic_ready = self.lib.answers_semantically
+        k = (key, generation, semantic_ready)
         with self._results_guard:
             if k in self._results:
                 self._results.move_to_end(k)

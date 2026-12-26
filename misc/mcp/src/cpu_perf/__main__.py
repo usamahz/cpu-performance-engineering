@@ -231,6 +231,15 @@ def cmd_serve(args) -> int:
         logging.getLogger("cpu_perf").warning("serving on %s without --allowed-host: DNS-rebinding protection is off", args.host)
         security = TransportSecuritySettings(enable_dns_rebinding_protection=False)
     signal.signal(signal.SIGINT, lambda *_: _leave(holder, 130))  # the web server would re-raise it, then wait on downloads
+    if _env_bool("CPU_PERF_EXIT_WITH_PARENT", False):  # a worker of a front end must not outlive it
+        parent = os.getppid()
+
+        def watch() -> None:
+            while os.getppid() == parent:
+                time.sleep(1.0)
+            _leave(holder, 0)
+
+        threading.Thread(target=watch, name="parent-watch", daemon=True).start()
     srv.run(
         "streamable-http",
         host=args.host,
